@@ -162,7 +162,7 @@
       h += sec("예상 비용", d.costNote || "둘이서 1박 2일쯤") + `<div class="trip-box"><table class="trip-cost">${d.cost.map((x) => `<tr><td>${esc(x.item)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</td><td>${x.won ? won(x.won) : ""}</td></tr>`).join("")}<tr class="sum"><td>모두</td><td>약 ${won(sum)}</td></tr></table></div>`;
     }
     // 해외: 입국, 돈, 시차, 전기, 통신 같은 알아 둘 것과 쓸 만한 말
-    if (d && d.info && d.info.length) h += sec("알아 둘 것") + d.info.map((x) => `<div class="trip-box"><b>${esc(x.title)}</b><p>${esc(x.text || "")}</p></div>`).join("");
+    if (d && d.info && d.info.length) h += sec("알아 둘 것", "입국 규정은 자주 바뀌어요. 가기 전에 꼭 다시 확인해요") + d.info.map((x) => `<div class="trip-box"><b>${esc(x.title)}</b><p>${esc(x.text || "")}</p></div>`).join("");
     if (d && d.phrases && d.phrases.length) h += sec("쓸 만한 말", "누르면 복사") + `<div class="trip-box trip-say">${d.phrases.map((x) => `<button data-ta="say" data-c="${esc(x.local || "")}"><b>${esc(x.ko)}</b><span>${esc(x.local || "")}</span>${x.say ? `<small>${esc(x.say)}</small>` : ""}</button>`).join("")}</div>`;
     if (d && d.phones && d.phones.length) h += sec("연락처") + `<div class="trip-box">${d.phones.map((x) => `<a class="trip-tel" href="tel:${esc(String(x.tel).replace(/[^0-9+]/g, ""))}"><b>${esc(x.name)}</b><span>${esc(x.tel)}</span></a>`).join("")}</div>`;
     h += sec("우리 기록", st.recs.length ? `${st.recs.length}개` : "");
