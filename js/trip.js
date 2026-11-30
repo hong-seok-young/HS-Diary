@@ -138,7 +138,7 @@
   function vWay(d) {
     if (!d) return none(d, "가는 길");
     let h = "";
-    if (d.getting && d.getting.length) h += sec("가는 법", "서울에서") + d.getting.map((g) => `<div class="trip-box way"><div class="trip-box-h"><b>${esc(g.mode)}</b><span>${esc(g.time || "")}</span></div><p>${esc([g.from && g.to ? `${g.from} → ${g.to}` : g.from || g.to || "", g.cost].filter(Boolean).join(" · "))}</p>${g.note ? `<small>${esc(g.note)}</small>` : ""}</div>`).join("");
+    if (d.getting && d.getting.length) h += sec("가는 법", d.fromNote || (P.id === "seoul" ? "" : P.cc ? "인천공항에서" : "서울에서")) + d.getting.map((g) => `<div class="trip-box way"><div class="trip-box-h"><b>${esc(g.mode)}</b><span>${esc(g.time || "")}</span></div><p>${esc([g.from && g.to ? `${g.from} → ${g.to}` : g.from || g.to || "", g.cost].filter(Boolean).join(" · "))}</p>${g.note ? `<small>${esc(g.note)}</small>` : ""}</div>`).join("");
     if (d.around && d.around.length) h += sec("가서 다니기") + `<ul class="trip-ul">${d.around.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
     if (d.areas && d.areas.length) h += sec("숙소 잡기 좋은 동네") + d.areas.map((a) => `<div class="trip-box"><b>${esc(a.name)}</b><p>${esc(a.desc || "")}</p></div>`).join("");
     return h || none(d, "가는 길");
@@ -159,8 +159,11 @@
     if (d && (d.best || d.stay)) h += sec("가기 좋은 때") + `<div class="trip-box"><p>${esc(d.best || "")}</p>${d.stay ? `<small>${esc(d.stay)}</small>` : ""}</div>`;
     if (d && d.cost && d.cost.length) {
       const sum = d.cost.reduce((s, x) => s + (Number(x.won) || 0), 0);
-      h += sec("예상 비용", "둘이서 1박 2일쯤") + `<div class="trip-box"><table class="trip-cost">${d.cost.map((x) => `<tr><td>${esc(x.item)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</td><td>${x.won ? won(x.won) : ""}</td></tr>`).join("")}<tr class="sum"><td>모두</td><td>약 ${won(sum)}</td></tr></table></div>`;
+      h += sec("예상 비용", d.costNote || "둘이서 1박 2일쯤") + `<div class="trip-box"><table class="trip-cost">${d.cost.map((x) => `<tr><td>${esc(x.item)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</td><td>${x.won ? won(x.won) : ""}</td></tr>`).join("")}<tr class="sum"><td>모두</td><td>약 ${won(sum)}</td></tr></table></div>`;
     }
+    // 해외: 입국, 돈, 시차, 전기, 통신 같은 알아 둘 것과 쓸 만한 말
+    if (d && d.info && d.info.length) h += sec("알아 둘 것") + d.info.map((x) => `<div class="trip-box"><b>${esc(x.title)}</b><p>${esc(x.text || "")}</p></div>`).join("");
+    if (d && d.phrases && d.phrases.length) h += sec("쓸 만한 말", "누르면 복사") + `<div class="trip-box trip-say">${d.phrases.map((x) => `<button data-ta="say" data-c="${esc(x.local || "")}"><b>${esc(x.ko)}</b><span>${esc(x.local || "")}</span>${x.say ? `<small>${esc(x.say)}</small>` : ""}</button>`).join("")}</div>`;
     if (d && d.phones && d.phones.length) h += sec("연락처") + `<div class="trip-box">${d.phones.map((x) => `<a class="trip-tel" href="tel:${esc(String(x.tel).replace(/[^0-9+]/g, ""))}"><b>${esc(x.name)}</b><span>${esc(x.tel)}</span></a>`).join("")}</div>`;
     h += sec("우리 기록", st.recs.length ? `${st.recs.length}개` : "");
     h += st.recs.length ? `<div class="trip-box">${st.recs.map((e) => `<div class="trip-rec"><time>${esc(M().dots(e.date))}</time><b>${esc(e.title || e.place || "")}</b></div>`).join("")}</div>` : `<p class="day-empty">여기서 남긴 기록이 아직 없어요. 기록의 장소에 "${esc(P.name)}"${/[가-힣]$/.test(P.name) && (P.name.charCodeAt(P.name.length - 1) - 44032) % 28 ? "이" : "가"} 들어가면 저절로 핀이 꽂혀요</p>`;
@@ -306,6 +309,7 @@
       savePlan({ items }); toast("추천 코스를 우리 일정으로 가져왔어요"); render(); $("tripBody").scrollTop = 0; return;
     }
     if (a === "toplan") { const p = plan(); savePlan({ items: (p.items || []).concat({ i: String(Date.now()), d: 1, t: "", name: b.dataset.n, note: "" }) }); toast("1일차 일정에 넣었어요"); history.back(); setTimeout(render, 250); return; }
+    if (a === "say") { copy(b.dataset.c, "문장"); return; }
     if (a === "mark") { const m = M().latest("mv:" + P.id); Store.setPair("mv:" + P.id, me(), m && m.v ? { v: 0 } : { v: 1, d: M().today() }); render(); return; }
   }
   function onChange(ev) {
