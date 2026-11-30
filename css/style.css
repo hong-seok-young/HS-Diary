@@ -2002,11 +2002,11 @@ button.day-it:active { transform: translateY(1px); }
 .trip-tel { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: var(--ink); text-decoration: none; font-size: 13px; }
 .trip-tel b { font-weight: normal; }
 .trip-say { display: grid; gap: 6px; }
-.trip-say button { display: grid; gap: 1px; text-align: left; padding: 7px 9px; border: 2px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+.trip-say button { display: grid; gap: 0; line-height: 1.35; text-align: left; padding: 7px 9px; border: 2px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
 .trip-say button b { font-size: 12px; font-weight: normal; color: var(--muted, #8a7f8f); }
 .trip-say button span { font-size: 15px; }
 .trip-say button small { font-size: 11px; color: #4f86c0; }
-.trip-tel span { color: #4f86c0; }
+.trip-tel span { color: #4f86c0; white-space: nowrap; flex: 0 0 auto; }
 .trip-rec { display: flex; gap: 8px; padding: 3px 0; font-size: 13px; }
 .trip-rec time { color: #b9741a; }
 .trip-rec b { font-weight: normal; }

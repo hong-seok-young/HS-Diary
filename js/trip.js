@@ -267,7 +267,7 @@
       (x.phone ? `<a class="btn small" href="tel:${esc(String(x.phone).replace(/[^0-9+]/g, ""))}">전화 ${esc(x.phone)}</a>` : "") +
       `<button class="btn small" data-ta="star" data-n="${esc(x.name)}">${st[x.name] ? "★ 찜했어요" : "☆ 찜"}</button>` +
       `<button class="btn small" data-ta="toplan" data-n="${esc(x.name)}">일정에 넣기</button></div>` +
-      (x.src ? `<a class="trip-srcl" href="${esc(x.src)}" target="_blank" rel="noopener">알아본 곳 보기</a>` : "");
+      (/^https?:\/\//.test(x.src || "") ? `<a class="trip-srcl" href="${esc(x.src)}" target="_blank" rel="noopener">알아본 곳 보기</a>` : "");
     sheet.dataset.k = kind; sheet.dataset.i = String(i);
     show(sheet);
   }
