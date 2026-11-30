@@ -1957,9 +1957,11 @@ button.day-it:active { transform: translateY(1px); }
 .trip-box { padding: 8px 10px; margin-bottom: 6px; background: #fffaf0; box-shadow: 0 0 0 2px #c9a46e; }
 .trip-box p { font-size: 13px; line-height: 1.5; }
 .trip-box > small, .trip-box.way small { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: #8a7a68; }
-.trip-box-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trip-box-h { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.trip-box.way .trip-box-h { flex-wrap: wrap; }
 .trip-box-h b, .trip-box > b { font-weight: normal; font-size: 14px; }
-.trip-box-h span { font-size: 12px; color: #b9741a; }
+.trip-box.way .trip-box-h b { flex: 0 0 auto; max-width: 100%; }
+.trip-box-h span { font-size: 12px; color: #b9741a; text-align: right; margin-left: auto; }
 .trip-dates { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trip-dates input { flex: 1 1 110px; min-width: 0; }
 .trip-dates i { font-style: normal; color: #9a8a78; }
