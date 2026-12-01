@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1c2e">
+<title>여행</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/tripview.css">
+</head>
+<body>
+<!-- 여행 화면: 지도에서 핀을 누르면 앱 안에 떠요. 디자인은 삿포로 여행 누리집과 같아요. 그리는 것은 js/tripview.js -->
+<header class="hd">
+  <div class="hd-in">
+    <div class="brand"><b id="ttl">여행</b><small id="sub"></small></div>
+    <div class="hd-r"><div class="dday" id="dday"></div></div>
+  </div>
+  <nav class="seg" id="seg"></nav>
+</header>
+<main id="main"><p class="empty">불러오는 중…</p></main>
+<nav class="bn" id="bn" aria-label="메뉴">
+<button data-v="day" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>일정</button><button data-v="way" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"></path><path d="M14 6v12" stroke-dasharray="2 2"></path></svg>가는 길</button><button data-v="check" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="m8 12 3 3 5-6"></path></svg>체크</button><button data-v="more" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1.8"></circle><circle cx="12" cy="6" r="1.8"></circle><circle cx="18" cy="6" r="1.8"></circle><circle cx="6" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="18" cy="12" r="1.8"></circle><circle cx="6" cy="18" r="1.8"></circle><circle cx="12" cy="18" r="1.8"></circle><circle cx="18" cy="18" r="1.8"></circle></svg>더보기</button>
+</nav>
+<div class="lb" id="lb"><button class="x" aria-label="닫기">✕</button><figure><img alt="" referrerpolicy="no-referrer"><figcaption></figcaption></figure></div>
+<div class="sheet" id="sheet" hidden><div class="sh-bg"></div><div class="sh-c" id="shc"></div></div>
+<div class="toast" id="toast"></div>
+<script src="js/tripview.js"></script>
+</body>
+</html>

@@ -30,9 +30,11 @@
     return Store.list("entries").filter((e) => { const s = ((e.place || "") + " " + (e.title || "") + " " + (e.tags || []).join(" ")).toLowerCase(); return keys.some((k) => s.indexOf(k) >= 0); })
       .sort((a, b) => (a.date < b.date ? -1 : 1));
   }
+  // 따로 만든 누리집으로 이미 계획을 다 짜 둔 여행
+  const FIXED = { sapporo: { from: "2026-12-03", to: "2026-12-06" } };
   function planOf(id) {
     const v = latest("tp:" + id + ":plan");
-    const base = window.TRIPS && TRIPS[id] && TRIPS[id].plan ? TRIPS[id].plan : null; // 미리 짜 둔 계획이 있는 곳 (삿포로)
+    const base = FIXED[id] || null; // 미리 짜 둔 여행이 있는 곳 (삿포로)
     const o = v && typeof v === "object" ? v : {};
     return { from: o.from !== undefined ? o.from : base ? base.from : "", to: o.to !== undefined ? o.to : base ? base.to : "", items: Array.isArray(o.items) ? o.items : null };
   }
