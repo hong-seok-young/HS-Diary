@@ -48,7 +48,8 @@
     if (plan.from) { const d = daysTo(plan.from); return { st: "soon", when: d > 0 ? `D-${d}` : d === 0 ? "오늘 출발" : "여행 중", recs, plan, d }; }
     return { st: "none", when: "아직", recs, plan };
   }
-  const placesOf = (m) => G.places[m];
+  // 자료를 아직 조사 중인 곳(wip)은 지도에 안 보여요
+  const placesOf = (m) => G.places[m].filter((p) => !p.wip);
   const find = (id) => G.places.korea.concat(G.places.world).find((p) => p.id === id) || null;
 
   // ---------- 지도 그리기 ----------
@@ -71,7 +72,7 @@
     const beenCc = {};
     if (mode === "world") {
       list.forEach(({ p, s }) => { if (s.st === "been") beenCc[p.cc] = 1; });
-      if (G.places.korea.some((p) => state(p).st === "been")) beenCc.KOR = 1;
+      if (placesOf("korea").some((p) => state(p).st === "been")) beenCc.KOR = 1;
       beenCc.KOR = 1; // 우리가 사는 곳
     }
     c.fillStyle = "#a9dcf7"; c.fillRect(0, 0, w, h);
