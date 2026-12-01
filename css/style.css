@@ -1926,7 +1926,10 @@ button.day-it:active { transform: translateY(1px); }
 .map-tabs { margin: 0 0 8px; }
 .map-tabs .chip { flex: 1 1 0; justify-content: center; }
 .map-box { position: relative; padding: 6px; margin-bottom: 8px; line-height: 0; text-align: center; }
-.map-box canvas { image-rendering: pixelated; cursor: pointer; max-width: 100%; }
+.map-box canvas { image-rendering: pixelated; cursor: pointer; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.map-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: row; gap: 6px; line-height: 1; }
+.map-zoom button { width: 28px; height: 26px; border: 0; padding: 0; background: #fff8e6; color: #3b2a20; font: 15px/26px NeoDunggeunmo, monospace; box-shadow: 0 -2px 0 0 #5b4638, 0 2px 0 0 #5b4638, -2px 0 0 0 #5b4638, 2px 0 0 0 #5b4638; }
+.map-zoom button:active { transform: translateY(1px); background: #ffe9a8; }
 .map-count { position: absolute; left: 10px; bottom: 8px; font-size: 11px; line-height: 14px; padding: 2px 6px; color: var(--ink); background: #fff8e6; box-shadow: 0 0 0 2px var(--ink); }
 .map-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-bottom: 12px; }
 .map-it { min-height: 68px; justify-content: center; gap: 1px; }
