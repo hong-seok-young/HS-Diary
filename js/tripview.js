@@ -108,7 +108,7 @@
   const imgTag = (f, w, cls, e) => `<img ${cls ? `class="${cls}" ` : ""}src="${esc(wimg(f, w))}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.outerHTML='<div class=&quot;ph&quot;>${e || "📍"}</div>'">`;
 
   // ---------- 화면 상태 ----------
-  const ui = { view: "day", sub: { day: "plan", way: "getting", check: "todo", more: "" }, course: 0, day: 0, kf: "" };
+  const ui = { view: "day", sub: { day: "intro", way: "getting", check: "todo", more: "" }, course: 0, day: 0, kf: "" };
   function views() {
     const more = [];
     if (D && D.info && D.info.length) more.push(["info", "ℹ️ 알아 둘 것"]);
@@ -117,7 +117,7 @@
     if (D && D.phones && D.phones.length) more.push(["tel", "☎️ 연락처"]);
     more.push(["when", "🗓️ 언제 갈까"], ["us", "💑 우리"]);
     return {
-      day: [["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
+      day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
       way: [["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]],
       check: [["todo", "✅ 할 일"], ["pack", "🎒 짐"]],
       more,
@@ -145,11 +145,54 @@
     head(); seg();
     const sub = ui.sub[ui.view];
     const fn = {
-      plan: vPlan, food: () => vCards("food"), shop: () => vCards("shop"), sight: () => vCards("sight"),
+      intro: vIntro, plan: vPlan, food: () => vCards("food"), shop: () => vCards("shop"), sight: () => vCards("sight"),
       getting: vGetting, around: vAround, areas: vAreas, todo: () => vCheck("todo"), pack: () => vCheck("pack"),
       info: vInfo, say: vSay, cost: vCost, tel: vTel, when: vWhen, us: vUs,
     }[sub];
     $("main").innerHTML = `<section class="view"><div class="sub${sub === "plan" ? " plan" : ""}${anim ? "" : " still"}" data-sub="${sub}">${D ? fn() : `<p class="empty">${loadFail ? "이곳 자료는 아직 준비 중이에요" : "불러오는 중…"}</p>`}</div></section>`;
+    if (sub === "intro") bindIntro();
+  }
+
+  // 한눈에: 큰 사진을 옆으로 넘기며 "이런 곳이고, 이런 걸 보고, 이런 걸 먹는구나" 감 잡기
+  function vIntro() {
+    const slides = [];
+    const sights = list("sight").map((x, i) => ({ x, i })), foods = list("food").map((x, i) => ({ x, i }));
+    sights.filter((o) => o.x.img).slice(0, 6).forEach((o) => slides.push({ k: "sight", i: o.i, img: o.x.img, tag: `📍 이런 걸 봐요 · ${o.x.cat || "볼거리"}`, name: o.x.name, desc: o.x.desc || "", e: CATE[o.x.cat] || "📍" }));
+    foods.filter((o) => o.x.img && o.x.kind === "식사").slice(0, 3).concat(foods.filter((o) => o.x.img && o.x.kind !== "식사").slice(0, 1))
+      .forEach((o) => slides.push({ k: "food", i: o.i, img: o.x.img, tag: `🍽️ 이런 걸 먹어요 · ${(o.x.menu && o.x.menu[0]) || o.x.kind || ""}`, name: o.x.name, desc: o.x.what || "", e: kindOf("food", o.x).e, ref: 1 }));
+    // 사진이 적은 곳은 사진 없는 볼거리도 그림 카드로 채워요
+    if (slides.length < 5) sights.filter((o) => !o.x.img).slice(0, 5 - slides.length).forEach((o) => slides.push({ k: "sight", i: o.i, img: "", tag: `📍 이런 걸 봐요 · ${o.x.cat || "볼거리"}`, name: o.x.name, desc: o.x.desc || "", e: CATE[o.x.cat] || "📍" }));
+    let h = "";
+    if (slides.length) {
+      h += `<div class="ic-wrap"><div class="ic" id="ic">` + slides.map((sl, n) => `<button class="ic-s" data-open="${sl.k}:${sl.i}">${sl.img ? imgTag(sl.img, 960, "", sl.e) : `<div class="ph">${sl.e}</div>`}<div class="ic-t"><span class="mood">${esc(sl.tag)}</span><h2>${esc(sl.name)}</h2>${sl.desc ? `<p>${esc(sl.desc)}</p>` : ""}${sl.ref ? `<small>참고 사진 · 이 집 사진은 아니에요</small>` : ""}</div></button>`).join("") + `</div>` +
+        `<div class="ic-n"><b id="icN">1</b> / ${slides.length}</div><div class="ic-dots" id="icDots">${slides.map((_, n) => `<i${n ? "" : ` class="on"`}></i>`).join("")}</div></div>`;
+      h += `<p class="hint ic-hint">← 옆으로 넘겨 보세요 · 누르면 자세히 →</p>`;
+    }
+    // 아래: 간단한 소개
+    const meals = foods.filter((o) => o.x.kind === "식사").map((o) => (o.x.menu && o.x.menu[0] ? String(o.x.menu[0]).replace(/\s*\(.*?\)\s*/g, "") : "")).filter(Boolean);
+    const eat = [...new Set(meals)].slice(0, 5);
+    const see = sights.slice(0, 5).map((o) => String(o.x.name).replace(/\s*\(.*?\)\s*/g, ""));
+    const g0 = (D.getting || [])[0];
+    const sum = (D.cost || []).reduce((a, x) => a + (Number(x.won) || 0), 0);
+    h += `<div class="sub-in"><h3 class="ic-tl">${esc(D.tagline || P.name)}</h3>`;
+    if (D.best) h += `<p class="ic-p">${esc(D.best)}</p>`;
+    h += `<ul class="gas ic-facts">`;
+    if (see.length) h += `<li><span class="tg ic">📍</span><div><b>이런 걸 봐요</b><span class="sn">${esc(see.join(" · "))}</span></div></li>`;
+    if (eat.length) h += `<li><span class="tg ic">🍽️</span><div><b>이런 걸 먹어요</b><span class="sn">${esc(eat.join(" · "))}</span></div></li>`;
+    if (D.stay) h += `<li><span class="tg ic">🗓️</span><div><b>며칠이 좋을까</b><span class="sn">${esc(D.stay)}</span></div></li>`;
+    if (g0) h += `<li><span class="tg ic">${modeIc(g0.mode || "")}</span><div><b>가는 길</b><span class="sn">${esc([g0.mode, g0.time].filter(Boolean).join(" · "))}</span></div></li>`;
+    if (sum) h += `<li><span class="tg ic">💴</span><div><b>둘이서 대략</b><span class="sn">약 ${won(Math.round(sum / 10000))}만 원 · ${esc(D.costNote || "1박 2일쯤")} (어림)</span></div></li>`;
+    h += `</ul><div class="strow ic-go"><button data-go="plan">📅 추천 코스 보기</button><button data-go="food">🍽️ 맛집 보기</button><button data-go="sight">📍 볼거리 보기</button></div></div>`;
+    return h;
+  }
+  // 넘길 때 몇 번째인지 표시
+  function bindIntro() {
+    const ic = $("ic"); if (!ic) return;
+    ic.addEventListener("scroll", () => {
+      const n = Math.round(ic.scrollLeft / Math.max(1, ic.clientWidth));
+      const nb = $("icN"); if (nb) nb.textContent = String(n + 1);
+      document.querySelectorAll("#icDots i").forEach((d, k) => d.classList.toggle("on", k === n));
+    }, { passive: true });
   }
 
   // 일정: 추천 코스를 날마다 타임라인으로
@@ -337,6 +380,8 @@
     if (op) { const [k, i] = op.dataset.open.split(":"); openSheet(k, Number(i)); return; }
     const hero = t.closest(".hero[data-lb]");
     if (hero) { openPhoto(hero.dataset.lb, hero.dataset.cap); return; }
+    const go = t.closest("[data-go]");
+    if (go) { ui.sub.day = go.dataset.go; render(true); scrollTo(0, 0); return; }
     const cr = t.closest("[data-course]");
     if (cr) { ui.course = Number(cr.dataset.course); ui.day = 0; render(); return; }
     const dy = t.closest("[data-day]");
@@ -387,7 +432,8 @@
     refresh() {
       const a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "date") return;
-      const y = scrollY; render(); scrollTo(0, y);
+      const y = scrollY, ic = $("ic"), x = ic ? ic.scrollLeft : 0; render(); scrollTo(0, y);
+      if (x && $("ic")) { $("ic").scrollLeft = x; $("ic").dispatchEvent(new Event("scroll")); }
       if (sheetAt) $("shc").innerHTML = sheetHtml(sheetAt.kind, sheetAt.i);
     },
   };

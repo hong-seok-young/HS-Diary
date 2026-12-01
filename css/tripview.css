@@ -609,3 +609,27 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .fc .fci::before { display: none; }
 .fc[data-k] .fci .fcn3 { top: 8px; bottom: auto; left: 8px; z-index: 2; }
 .sh-img .ref { position: absolute; left: 10px; bottom: 10px; font-size: 11px; color: #fff; background: rgba(0,0,0,.5); border-radius: 999px; padding: 2px 9px; }
+
+/* 한눈에: 큰 사진 넘기기 */
+.sub[data-sub="intro"] { padding: 0 0 10px; gap: 0; }
+.ic-wrap { position: relative; }
+.ic { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ic::-webkit-scrollbar { display: none; }
+.ic-s { flex: 0 0 100%; scroll-snap-align: center; position: relative; height: min(64vh, 480px); min-height: 320px; border: 0; padding: 0; margin: 0; background: var(--night2); overflow: hidden; text-align: left; color: #fff; font: inherit; cursor: pointer; }
+.ic-s img, .ic-s .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ic-s .ph { display: flex; align-items: center; justify-content: center; font-size: 90px; background: linear-gradient(150deg, #1d3557, #2c4d72 55%, #3d6a96); }
+.ic-s::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,28,46,0) 35%, rgba(15,28,46,.88) 100%); }
+.ic-t { position: absolute; left: 18px; right: 18px; bottom: 34px; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
+.ic-t .mood { align-self: flex-start; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); backdrop-filter: blur(6px); border-radius: 999px; padding: 3px 10px; }
+.ic-t h2 { margin: 2px 0 0; font-family: var(--d); font-weight: 400; font-size: 30px; line-height: 1.1; text-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.ic-t p { margin: 0; font-size: 14px; line-height: 1.45; opacity: .92; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ic-t small { font-size: 10.5px; opacity: .7; }
+.ic-n { position: absolute; top: 12px; right: 12px; z-index: 2; font-size: 12px; color: #fff; background: rgba(0,0,0,.4); border-radius: 999px; padding: 2px 9px; pointer-events: none; }
+.ic-dots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+.ic-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.45); transition: width .2s, background .2s; }
+.ic-dots i.on { width: 16px; border-radius: 3px; background: #fff; }
+.ic-hint { text-align: center; padding: 8px 16px 2px; }
+.sub-in { padding: 6px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
+.ic-tl { margin: 4px 0 0; font-family: var(--d); font-weight: 400; font-size: 22px; line-height: 1.25; color: var(--ink); }
+.ic-p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.ic-go button { color: var(--ice); border-color: var(--ice-soft); }
