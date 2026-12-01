@@ -1925,7 +1925,9 @@ button.day-it:active { transform: translateY(1px); }
 .nav-globe { line-height: 0; }
 .map-tabs { margin: 0 0 8px; }
 .map-tabs .chip { flex: 1 1 0; justify-content: center; }
-.map-box { position: relative; padding: 6px; margin-bottom: 8px; line-height: 0; text-align: center; }
+.map-box { position: relative; padding: 0; margin: 0 calc(-12px - var(--sa-r)) 8px calc(-12px - var(--sa-l)); line-height: 0; text-align: center; overflow: hidden; }
+/* 지도는 화면 양옆 끝까지: 위아래 테두리만 */
+.box.map-box { border: 0; border-image: none; border-top: 3px solid #5b4638; border-bottom: 3px solid #5b4638; box-shadow: none; border-radius: 0; background: #a9dcf7; }
 .map-box canvas { image-rendering: pixelated; cursor: pointer; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .map-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: row; gap: 6px; line-height: 1; }
 .map-zoom button { width: 28px; height: 26px; border: 0; padding: 0; background: #fff8e6; color: #3b2a20; font: 15px/26px NeoDunggeunmo, monospace; box-shadow: 0 -2px 0 0 #5b4638, 0 2px 0 0 #5b4638, -2px 0 0 0 #5b4638, 2px 0 0 0 #5b4638; }
@@ -1960,3 +1962,17 @@ button.day-it:active { transform: translateY(1px); }
 body.trip-on .back-btn { background: rgba(255, 255, 255, .14); box-shadow: none; border-radius: 50%; width: 40px; height: 40px; top: calc(var(--sa-t, 0px) + 9px); }
 body.trip-on .back-btn i { left: 11px; top: 11px; border-right-color: #fff; }
 body.trip-on .back-btn i::after { background: #fff; }
+
+/* 할 거: 댓글 수 */
+.plan-cmt { flex: 0 0 auto; font-size: 11px; line-height: 14px; color: #4f86c0; margin-left: 4px; white-space: nowrap; }
+.card.plan .fb { margin-top: 8px; }
+
+/* 지도 화면: 위(단추줄+지도)는 고정, 아래 목록만 스크롤 */
+.view[data-view="map"].is-active { display: flex; flex-direction: column; height: calc(100vh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); overflow: hidden; }
+.view[data-view="map"] .container { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+.view[data-view="map"] .view-head { display: none; }
+/* 뒤로 단추(왼쪽 위 고정)와 우리나라·세계 단추를 한 줄에 */
+.view[data-view="map"] .map-tabs { flex: 0 0 auto; margin: 0; padding: calc(10px + var(--sa-t)) 0 10px calc(58px - var(--gap)); min-height: calc(64px + var(--sa-t)); align-items: center; }
+.view[data-view="map"] .map-tabs .chip { min-height: 44px; }
+.view[data-view="map"] .map-box { flex: 0 0 auto; margin-bottom: 0; }
+.view[data-view="map"] .map-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: start; padding: 10px 2px calc(16px + var(--sa-b)); margin: 0 -2px; }

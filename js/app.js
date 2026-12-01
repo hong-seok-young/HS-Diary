@@ -941,6 +941,7 @@
             <span class="cat-ico ${cat}">${PIXEL.icon(cat, 2)}</span>
             <span class="card-title">${esc(p.title)}</span>
             <span class="mini-heart">${miniHeartHtml(p.id)}</span>
+            ${commentsOf(p.id).length ? `<span class="plan-cmt" aria-label="댓글 ${commentsOf(p.id).length}개">💬${commentsOf(p.id).length}</span>` : ""}
             <span class="chev">${PIXEL.icon("down", 2)}</span>
           </button>
         </div>
@@ -953,11 +954,17 @@
           <p class="card-meta">${esc(CATS[cat])}</p>
           ${p.place ? `<a class="card-place" href="${esc(mapUrl(p))}" target="_blank" rel="noopener">${PIXEL.icon("pin", 2)}<span class="place-name">${esc(p.place)}</span><span class="map-go">지도</span></a>` : ""}
           <div class="hearts-box">${heartsBlock("h:" + p.id)}</div>
+          ${feedbackHtml(p.id)}
           <div class="card-actions"><button class="btn small" data-plan-edit>고치기</button><button class="btn small primary" data-plan-log>기록으로</button></div>
         </div>`;
   }
   function renderPlans() {
     talePing();
+    try { localStorage.setItem("hsd.pseen", String(Date.now())); } catch (e2) { /* 그냥 둬요 */ }
+    renderDiaryDot();
+    // 댓글을 쓰는 중이면 목록을 다시 그리지 않고 댓글만 새로 고쳐요 (쓰던 글이 지워지지 않게)
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#planList .cmt-form");
+    if (typing && document.activeElement.value) { refreshFb(""); return; }
     $("planTabs").innerHTML = catTabs(PLAN_CATS, state.planCat, "data-plan-cat");
     const list = Store.list("plans")
       .filter((p) => state.planCat === "all" || p.category === state.planCat)
@@ -1015,12 +1022,12 @@
   }
   // 상대가 남긴 댓글과 반응 중 아직 못 본 것 (일기 것, 기록 것 따로)
   function fbNews() {
-    const me = Store.me(), out = { diary: 0, log: 0 };
+    const me = Store.me(), out = { diary: 0, log: 0, plans: 0 };
     if (!me) return out;
     const o = partnerOf(me);
-    const seen = { diary: 0, log: 0 };
-    try { seen.diary = Number(localStorage.getItem("hsd.dseen")) || 0; seen.log = Number(localStorage.getItem("hsd.lseen")) || 0; } catch (e) { /* 그냥 둬요 */ }
-    const where = (id) => (Store.get("entries", id) ? "log" : "diary");
+    const seen = { diary: 0, log: 0, plans: 0 };
+    try { seen.diary = Number(localStorage.getItem("hsd.dseen")) || 0; seen.log = Number(localStorage.getItem("hsd.lseen")) || 0; seen.plans = Number(localStorage.getItem("hsd.pseen")) || 0; } catch (e) { /* 그냥 둬요 */ }
+    const where = (id) => (Store.get("entries", id) ? "log" : Store.get("plans", id) ? "plans" : "diary");
     Store.pairKeys("dc:").forEach((k) => { const v = Store.pair(k, o), wh = where(k.slice(3)); if (Array.isArray(v)) v.forEach((c) => { if (c && !c.d && c.t > seen[wh]) out[wh]++; }); });
     Store.pairKeys("dr:").forEach((k) => { const wh = where(k.slice(3)); if (Store.pair(k, o) && Store.pairTime(k, o) > seen[wh]) out[wh]++; });
     return out;
@@ -1031,7 +1038,9 @@
     const bd = document.querySelector('.nav-btn[data-go="diary"]'), bl = document.querySelector('.nav-btn[data-go="log"]');
     if (bd) bd.classList.toggle("dot", n.diary > 0 && state.view !== "diary");
     if (bl) bl.classList.toggle("dot", n.log > 0 && state.view !== "log");
-    const total = (state.view === "diary" ? 0 : n.diary) + (state.view === "log" ? 0 : n.log);
+    const bp = document.querySelector('.nav-btn[data-go="plans"]');
+    if (bp) bp.classList.toggle("dot", n.plans > 0 && state.view !== "plans");
+    const total = (state.view === "diary" ? 0 : n.diary) + (state.view === "log" ? 0 : n.log) + (state.view === "plans" ? 0 : n.plans);
     fbTold = total; // 알림 글은 js/notify.js 가 띄워요
   }
   function batchimOf(w) { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; }

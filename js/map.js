@@ -94,26 +94,36 @@
   }
   // 지도 위 한 점(배율 1 기준 화면 좌표)
   function mapXY(p) {
-    const W = G[mode], w = geom.w, h = geom.h;
+    const W = G[mode], w = geom.w, h = geom.mh;
     return mode === "world"
       ? [(((p.lon - W.lon0) % 360) + 360) % 360 / 360 * w, (W.lat0 - p.lat) / (W.lat0 - W.lat1) * h]
       : [(p.lon - W.lon0) / (W.lon1 - W.lon0) * w, (W.lat0 - p.lat) / (W.lat0 - W.lat1) * h];
   }
   function clampView() {
     if (!geom) return;
-    view.s = Math.max(1, Math.min(mode === "world" ? 8 : 5, view.s));
-    view.tx = Math.min(0, Math.max(geom.w - geom.w * view.s, view.tx));
-    view.ty = Math.min(0, Math.max(geom.h - geom.h * view.s, view.ty));
-    const cv = $("mapCv"); if (cv) cv.style.touchAction = view.s > 1.01 ? "none" : "pan-y";
+    view.s = Math.max(geom.smin, Math.min(mode === "world" ? 10 : 6, view.s));
+    // 지도가 칸보다 작으면 가운데, 크면 칸 밖으로 안 나가게
+    const mw = geom.w * view.s, mhh = geom.mh * view.s;
+    view.tx = mw <= geom.w ? (geom.w - mw) / 2 : Math.min(0, Math.max(geom.w - mw, view.tx));
+    view.ty = mhh <= geom.h ? (geom.h - mhh) / 2 : Math.min(0, Math.max(geom.h - mhh, view.ty));
+    // 처음 크기보다 크게 보고 있을 때는 손가락 끌기가 지도를 옮겨요 (아니면 화면이 위아래로 움직여요)
+    const cv = $("mapCv"); if (cv) cv.style.touchAction = mode === "world" || view.s > geom.smin + 0.01 ? "none" : "pan-y";
   }
   // 크기를 다시 재고 그려요 (화면 크기가 바뀌었을 때, 처음 열 때)
   function draw() {
     const cv = $("mapCv");
     if (!cv) return;
-    const W = G[mode], box = Math.max(200, cv.parentNode.clientWidth - 12);
-    const w = Math.floor(box), h = Math.round(box * W.rows / W.cols);
+    const W = G[mode], box = Math.max(200, cv.parentNode.clientWidth);
+    // 세계 지도는 화면 폭을 꽉 채우고 키를 키워요 (처음엔 우리나라 쪽이 가운데, 옆으로 끌어서 다른 곳)
+    // 지도 칸 높이: 아래 목록이 넉넉히 보이게 화면의 40~45%쯤
+    const vh = window.innerHeight || 700;
+    const w = Math.floor(box), mh = box * W.rows / W.cols, h = mode === "world" ? Math.round(Math.min(box * 0.7, vh * 0.4)) : Math.round(Math.min(mh, vh * 0.45));
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    if (!geom || geom.w !== w || geom.mode !== mode) { geom = { w, h, mode }; }
+    if (!geom || geom.w !== w || geom.mode !== mode) {
+      geom = { w, h, mh, mode, smin: mode === "world" ? Math.max(1, h / mh) : Math.min(1, h / mh) };
+      view.s = geom.smin; view.tx = (w - w * view.s) / 2; view.ty = 0;
+      if (mode === "world") { const k = mapXY({ lon: 127, lat: 37 }); view.tx = w * 0.62 - k[0] * view.s; view.ty = h / 2 - k[1] * view.s; }
+    }
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px";
     geom.dpr = dpr;
     clampView();
@@ -128,10 +138,10 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.imageSmoothingEnabled = false;
     c.fillStyle = "#a9dcf7"; c.fillRect(0, 0, w, h);
-    c.drawImage(b, view.tx, view.ty, w * view.s, h * view.s);
+    c.drawImage(b, view.tx, view.ty, w * view.s, geom.mh * view.s);
     const at = (p) => { const [x, y] = mapXY(p); return [x * view.s + view.tx, y * view.s + view.ty]; };
     // 핀은 확대해도 너무 커지지 않게 (조금만 커져요)
-    const s = Math.round((mode === "world" ? 2 : 3) * Math.min(1.7, 1 + (view.s - 1) * 0.18));
+    const s = Math.round((mode === "world" ? 2 : 3) * Math.min(1.8, 1 + (view.s - 1) * 0.15));
     const stamp = (rows, x, y, k) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === ".") continue; c.fillStyle = PAL[ch]; c.fillRect(Math.round(x - (row.length * k) / 2) + i * k, Math.round(y - rows.length * k) + j * k, k, k); } });
     spots = [];
     ["none", "soon", "been"].forEach((st) => list.filter((x) => x.s.st === st && x.p.id !== sel).forEach(({ p }) => { const [x, y] = at(p); if (x < -20 || y < -20 || x > w + 20 || y > h + 30) return; stamp(PIN[st], x, st === "none" ? y + s * 2 : y, s); spots.push({ id: p.id, x, y: y - s * 3 }); }));
@@ -145,7 +155,7 @@
       c.fillStyle = fg; c.fillText(t, lx + 5, ly + 8);
     };
     // 이름표: 우리나라는 가 본 곳·갈 곳, 많이 확대하면 모든 곳
-    const showAll = view.s >= (mode === "world" ? 3 : 2.2);
+    const showAll = view.s >= (mode === "world" ? 3.4 : 2.2);
     list.filter((x) => x.p.id !== sel && (showAll || (mode === "korea" && x.s.st !== "none"))).forEach(({ p, s: st }) => {
       const [x, y] = at(p); if (x < 0 || y < 0 || x > w || y > h) return;
       tag(x, y, st.st === "soon" ? `${p.name} ${st.when}` : p.name, st.st === "soon" ? "#ffe9a8" : st.st === "been" ? "#fff8e6" : "#f3efe6", "#3b2a20", st.st === "none" ? "#8a7f8f" : "#3b2a20");
@@ -164,7 +174,7 @@
   function flyTo(id) {
     const p = find(id); if (!p || !geom) return;
     const [mx, my] = mapXY(p);
-    const s1 = Math.max(view.s, mode === "world" ? 3.4 : 2.4);
+    const s1 = Math.max(view.s, mode === "world" ? 4 : 2.2);
     const from = { s: view.s, tx: view.tx, ty: view.ty };
     const to = { s: s1, tx: geom.w / 2 - mx * s1, ty: geom.h / 2 - my * s1 };
     // 끝 위치도 지도 밖으로 안 나가게
@@ -187,11 +197,18 @@
     view.s = s0 * f; clampView();
     view.tx = cx - mx * view.s; view.ty = cy - my * view.s; clampView(); frame();
   }
+  function homeView() {
+    if (!geom) return { s: 1, tx: 0, ty: 0 };
+    const v = { s: geom.smin, tx: (geom.w - geom.w * geom.smin) / 2, ty: 0 };
+    if (mode === "world") { const k = mapXY({ lon: 127, lat: 37 }); v.tx = geom.w * 0.62 - k[0] * v.s; v.ty = geom.h / 2 - k[1] * v.s; }
+    return v;
+  }
   function resetView(smooth) {
-    if (!smooth) { view.s = 1; view.tx = 0; view.ty = 0; clampView(); return; }
-    const from = { ...view }, t0 = performance.now();
+    if (!smooth) { geom = null; return; } // 다음 draw() 때 처음 크기로
+    const from = { ...view }, to = homeView(), t0 = performance.now();
+    const keep = { ...view }; Object.assign(view, to); clampView(); Object.assign(to, view); Object.assign(view, keep);
     cancelAnimationFrame(anim);
-    const step = (now) => { const t = Math.min(1, (now - t0) / 400), e = 1 - Math.pow(1 - t, 3); view.s = from.s + (1 - from.s) * e; view.tx = from.tx * (1 - e); view.ty = from.ty * (1 - e); clampView(); frame(); if (t < 1) anim = requestAnimationFrame(step); };
+    const step = (now) => { const t = Math.min(1, (now - t0) / 420), e = 1 - Math.pow(1 - t, 3); view.s = from.s + (to.s - from.s) * e; view.tx = from.tx + (to.tx - from.tx) * e; view.ty = from.ty + (to.ty - from.ty) * e; frame(); if (t < 1) anim = requestAnimationFrame(step); else clampView(); };
     anim = requestAnimationFrame(step);
   }
   // 손가락: 한 손가락 끌기, 두 손가락 오므리기·벌리기, 살짝 누르기(탭)는 고르기
@@ -221,7 +238,7 @@
       } else if (pan) {
         const p = pos(ev), dx = p.x - pan.x, dy = p.y - pan.y;
         if (Math.hypot(dx, dy) > 6) moved = true;
-        if (moved && view.s > 1.01) { view.tx = pan.tx + dx; view.ty = pan.ty + dy; clampView(); frame(); }
+        if (moved && (mode === "world" || view.s > geom.smin + 0.01)) { view.tx = pan.tx + dx; view.ty = pan.ty + dy; clampView(); frame(); }
       }
     });
     const up = (ev) => {
@@ -275,14 +292,14 @@
     render();
     if (!sel) return;
     flyTo(sel);
-    if (from === "list") { const cv = $("mapCv"); if (cv) cv.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-    else { const b = document.querySelector(`#mapList [data-place="${sel}"]`); if (b) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    // 지도는 늘 화면에 붙어 있어요. 지도에서 고르면 아래 목록 안에서만 그 칸이 보이게 살짝 굴려요 (화면은 그대로)
+    if (from !== "list") { const L = $("mapList"), b = L && L.querySelector(`[data-place="${sel}"]`); if (b) { const top = b.offsetTop - L.offsetTop; if (top < L.scrollTop || top + b.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" }); } }
   }
   function bind() {
     const view = document.querySelector('.view[data-view="map"]');
     if (!view || view.dataset.bound) return;
     view.dataset.bound = "1";
-    $("mapTabs").addEventListener("click", (ev) => { const b = ev.target.closest("[data-map]"); if (!b) return; mode = b.dataset.map; sel = null; geom = null; resetView(false); try { sessionStorage.setItem("hsd.map", mode); } catch (e) { /* 괜찮아요 */ } render(); });
+    $("mapTabs").addEventListener("click", (ev) => { const b = ev.target.closest("[data-map]"); if (!b) return; mode = b.dataset.map; sel = null; geom = null; resetView(false); $("mapList").scrollTop = 0; try { sessionStorage.setItem("hsd.map", mode); } catch (e) { /* 괜찮아요 */ } render(); });
     $("mapList").addEventListener("click", (ev) => { const b = ev.target.closest("[data-place]"); if (b) pick(b.dataset.place, "list"); });
     // 지도: 한 번 누르면 고르고(그곳으로 확대), 두 손가락으로 확대·축소, 끌어서 옮기기
     bindGestures($("mapCv"));
