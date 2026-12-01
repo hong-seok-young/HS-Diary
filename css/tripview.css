@@ -607,3 +607,5 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .tl .tile .ti .ph { position: static; width: 44px; height: 44px; font-size: 22px; background: var(--ice-soft); border-radius: 7px; }
 /* 삿포로의 겨울 꾸밈(카드 위 눈)은 다른 곳에서는 빼요 */
 .fc .fci::before { display: none; }
+.fc[data-k] .fci .fcn3 { top: 8px; bottom: auto; left: 8px; z-index: 2; }
+.sh-img .ref { position: absolute; left: 10px; bottom: 10px; font-size: 11px; color: #fff; background: rgba(0,0,0,.5); border-radius: 999px; padding: 2px 9px; }

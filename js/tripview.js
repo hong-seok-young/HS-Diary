@@ -182,13 +182,14 @@
   }
   function tile(it) {
     const x = it.x, k = kindOf(it.kind, x);
-    const pic = it.kind === "sight" && x.img ? `<button class="ti" tabindex="-1">${imgTag(x.img, 200, "", k.e)}</button>` : `<span class="ph">${k.e}</span>`;
+    const pic = x.img ? `<button class="ti" tabindex="-1">${imgTag(x.img, 200, "", k.e)}</button>` : `<span class="ph">${k.e}</span>`;
     return `<div class="tile" data-open="${it.kind}:${it.i}">${pic}<div class="tn">${esc(x.name)}</div><div class="ta"><a class="map" href="${esc(mapUrl(x.map || x.name))}" target="_blank" rel="noopener">지도</a>${x.phone ? `<a class="tel" href="${esc(telHref(x.phone))}">${esc(x.phone)}</a>` : ""}</div></div>`;
   }
   // 맛집·쇼핑·볼거리: 카드 두 줄
   function card(kind, x, i, st) {
     const k = kindOf(kind, x), on = !!st[x.name];
-    const pic = kind === "sight" && x.img ? imgTag(x.img, 500, "", k.e) : `<div class="ph">${k.e}</div>`;
+    // 맛집·쇼핑 사진은 그 집 사진이 아니라 대표 메뉴를 보여 주는 참고 사진이에요
+    const pic = x.img ? imgTag(x.img, 500, "", k.e) + (x.imgRef ? `<div class="fcn3">참고 사진</div>` : "") : `<div class="ph">${k.e}</div>`;
     const line1 = kind === "food" ? (x.menu && x.menu[0]) || x.what || "" : kind === "sight" ? x.desc || "" : x.what || "";
     const line2 = kind === "shop" ? x.tip || "" : x.hours ? `🕐 ${x.hours}${x.closed ? " · " + x.closed : ""}` : kind === "sight" && x.fee ? `💴 ${x.fee}` : x.area ? `📍 ${x.area}` : "";
     return `<button class="fc k-${k.k}" data-k="${k.k}" data-open="${kind}:${i}"><div class="fci">${pic}<span class="ktag">${esc(tagOf(kind, x))}</span><span class="stb" role="button" aria-label="찜" data-star="${esc(x.name)}"><span class="${on ? "y" : "e"}">${on ? "★" : "☆"}</span></span></div><div class="fcn">${esc(x.name)}</div>${line1 ? `<div class="fcm">${esc(line1)}</div>` : ""}${line2 ? `<div class="fch">${esc(line2)}</div>` : ""}</button>`;
@@ -285,7 +286,7 @@
   function sheetHtml(kind, i) {
     const x = list(kind)[i]; if (!x) return "";
     const k = kindOf(kind, x), on = !!stars()[x.name];
-    const pic = kind === "sight" && x.img ? `<img alt="" referrerpolicy="no-referrer" src="${esc(wimg(x.img, 960))}" onerror="this.outerHTML='<div class=&quot;ph&quot;>${k.e}</div>'">` : `<div class="ph">${k.e}</div>`;
+    const pic = x.img ? `<img alt="" referrerpolicy="no-referrer" src="${esc(wimg(x.img, 960))}" onerror="this.outerHTML='<div class=&quot;ph&quot;>${k.e}</div>'">${x.imgRef ? `<span class="ref">참고 사진 · 이 집 사진은 아니에요</span>` : ""}` : `<div class="ph">${k.e}</div>`;
     const rows = [];
     if (kind === "food" && x.menu && x.menu.length) rows.push(["🍽️", x.menu.join(" · ")]);
     if (x.hours) rows.push(["🕐", x.hours]);
