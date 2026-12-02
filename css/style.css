@@ -1976,3 +1976,23 @@ body.trip-on .back-btn i::after { background: #fff; }
 .view[data-view="map"] .map-tabs .chip { min-height: 44px; }
 .view[data-view="map"] .map-box { flex: 0 0 auto; margin-bottom: 0; }
 .view[data-view="map"] .map-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: start; padding: 10px 2px calc(16px + var(--sa-b)); margin: 0 -2px; }
+
+/* 그림 속 꽃게 (js/crabs.js) */
+.sc-crabs { position: absolute; inset: 0; pointer-events: none; }
+.crab { position: absolute; bottom: 0; left: 0; border: 0; background: none; padding: 0; margin: 0; line-height: 0; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
+.crab::after { content: ""; position: absolute; inset: -6px -4px; }
+.crab.tiny::after { inset: -10px -8px; }
+.crab img { display: block; width: 100%; image-rendering: pixelated; transform-origin: 50% 60%; }
+.crab::before { content: ""; position: absolute; left: 14%; right: 14%; bottom: -1px; height: 3px; border-radius: 50%; background: rgba(40, 30, 20, .2); }
+.crab.in-hole::before { display: none; }
+.crab.flip img { transform: scaleY(-1); }
+.crab.held img { animation: crabFlail .14s steps(2) infinite; }
+.crab.held::before { display: none; }
+@keyframes crabFlail { 50% { transform: rotate(8deg); } }
+.crab-bub { position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .85); background: rgba(220, 240, 255, .35); pointer-events: none; z-index: 4; animation: crabBub 1.4s ease-out forwards; }
+@keyframes crabBub { from { opacity: .95; transform: translate(0, 0); } to { opacity: 0; transform: translate(3px, -16px) scale(1.4); } }
+.crab-sand { position: absolute; width: 2px; height: 2px; background: #cdb98a; pointer-events: none; z-index: 4; animation: crabSand .7s ease-out forwards; }
+@keyframes crabSand { to { opacity: 0; transform: translate(var(--dx), calc(-1 * var(--dy))); } }
+@media (prefers-reduced-motion: reduce) { .crab.held img, .crab-bub, .crab-sand { animation: none; } }
+.crab.say-l .pal-say { translate: -88% 0; }
+.crab.say-r .pal-say { translate: -12% 0; }
