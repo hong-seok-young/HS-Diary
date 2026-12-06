@@ -10,7 +10,8 @@ import { DurableObject } from "cloudflare:workers";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Admin, X-Ver",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Admin, X-Ver, Range",
+  "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges, Content-Length",
   "Access-Control-Max-Age": "86400",
 };
 const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, CORS) });
@@ -73,6 +74,9 @@ export class Couple extends DurableObject {
     // 기기 목록에 보여 줄 것: 어떤 폰인지(ua), 누가 허락했는지(by), 폰이 스스로 붙인 번호(did)
     ["ua", "okby", "did"].forEach((c) => { try { this.sql.exec(`ALTER TABLE devices ADD COLUMN ${c} TEXT`); } catch (e) { /* 이미 있어요 */ } });
     this.sql.exec(`CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, type TEXT, data BLOB)`);
+    // 동영상: 한 조각(1.8MB 안쪽)씩 나눠 담아요. videos 는 이름·종류·크기·조각 수
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS videos (name TEXT PRIMARY KEY, type TEXT, size INTEGER, n INTEGER, at INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS vparts (name TEXT, idx INTEGER, data BLOB, PRIMARY KEY (name, idx))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reqs (id TEXT PRIMARY KEY, who TEXT, at INTEGER, status TEXT, tok TEXT, ua TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, who TEXT, p256dh TEXT, auth TEXT, at INTEGER, ok INTEGER, fail TEXT)`);
   }
@@ -244,13 +248,73 @@ export class Couple extends DurableObject {
         return json({ ok: true });
       }
     }
+    // ---- 동영상 ----
+    // 올리기: PUT /video/<이름>/<조각 번호>?n=<조각 수>&size=<전체 바이트>&type=<종류>
+    // 보기: GET /video/<이름> (Range 를 받아서 필요한 부분만 내보내요. 아이폰은 이게 있어야 재생돼요)
+    if (p.startsWith("/video/")) {
+      const parts = p.slice(7).split("/");
+      const name = decodeURIComponent(parts[0] || "");
+      if (!/^[\w.-]{1,80}$/.test(name)) return json({ error: "name" }, 400);
+      const CH = 1800000;
+      if (req.method === "PUT" && parts.length === 2) {
+        const idx = Number(parts[1]), n = Number(url.searchParams.get("n")), size = Number(url.searchParams.get("size"));
+        const type = String(url.searchParams.get("type") || "video/mp4").slice(0, 40);
+        if (!(idx >= 0 && idx < n && n <= 120 && size > 0 && size <= n * CH)) return json({ error: "part" }, 400);
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength > CH || (idx < n - 1 && buf.byteLength !== CH)) return json({ error: "size" }, 413);
+        // 다 합쳐 4.5GB 를 넘으면 더 안 받아요 (무료 저장 공간 안에서 쓰려고)
+        if (idx === 0) {
+          const used = this.sql.exec(`SELECT COALESCE(SUM(size), 0) AS s FROM videos WHERE name != ?`, name).toArray()[0].s;
+          if (used + size > 4.5e9) return json({ error: "full" }, 507);
+        }
+        this.sql.exec(`INSERT INTO videos (name, type, size, n, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO NOTHING`, name, /^video\/[\w.+-]+$/.test(type) ? type : "video/mp4", size, n, Date.now());
+        this.sql.exec(`INSERT INTO vparts (name, idx, data) VALUES (?, ?, ?) ON CONFLICT(name, idx) DO UPDATE SET data = excluded.data`, name, idx, buf);
+        const have = this.sql.exec(`SELECT COUNT(*) AS c FROM vparts WHERE name = ?`, name).toArray()[0].c;
+        return json({ ok: true, have, n });
+      }
+      if (req.method === "GET" && parts.length === 1) {
+        const v = this.sql.exec(`SELECT type, size, n FROM videos WHERE name = ?`, name).toArray()[0];
+        if (!v) return json({ error: "none" }, 404);
+        const have = this.sql.exec(`SELECT COUNT(*) AS c FROM vparts WHERE name = ?`, name).toArray()[0].c;
+        if (have < v.n) return json({ error: "uploading", have, n: v.n }, 404);
+        const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("Range") || "");
+        let start = 0, end = v.size - 1, partial = false;
+        if (m) {
+          partial = true;
+          if (m[1] === "" && m[2] !== "") { start = Math.max(0, v.size - Number(m[2])); }
+          else { start = Number(m[1] || 0); if (m[2] !== "") end = Math.min(v.size - 1, Number(m[2])); }
+          if (start >= v.size || start > end) return new Response(null, { status: 416, headers: Object.assign({ "Content-Range": `bytes */${v.size}` }, CORS) });
+        }
+        // 한 번에 너무 많이 내보내지 않아요 (8MB). 폰이 나머지는 다시 달라고 해요
+        if (end - start + 1 > 8 * 1024 * 1024) { end = start + 8 * 1024 * 1024 - 1; partial = true; }
+        const i0 = Math.floor(start / CH), i1 = Math.floor(end / CH);
+        const rows = this.sql.exec(`SELECT idx, data FROM vparts WHERE name = ? AND idx >= ? AND idx <= ? ORDER BY idx`, name, i0, i1).toArray();
+        const out = new Uint8Array(end - start + 1);
+        let pos = 0;
+        rows.forEach((r) => {
+          const d = new Uint8Array(r.data), base = r.idx * CH;
+          const a = Math.max(start, base) - base, b = Math.min(end + 1, base + d.length) - base;
+          if (b > a) { out.set(d.subarray(a, b), pos); pos += b - a; }
+        });
+        const h = Object.assign({ "Content-Type": v.type || "video/mp4", "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "private, max-age=31536000, immutable" }, CORS);
+        if (partial) h["Content-Range"] = `bytes ${start}-${end}/${v.size}`;
+        return new Response(out, { status: partial ? 206 : 200, headers: h });
+      }
+      // 관리용: 동영상 하나 지우기
+      if (req.method === "DELETE" && parts.length === 1 && admin) {
+        this.sql.exec(`DELETE FROM vparts WHERE name = ?`, name);
+        this.sql.exec(`DELETE FROM videos WHERE name = ?`, name);
+        return json({ ok: true });
+      }
+      return json({ error: "method" }, 405);
+    }
     // 관리용: 다 비우기 (시험 서버에서만 써요)
     if (p === "/reset" && admin && req.method === "POST") {
-      ["kv", "devices", "photos", "reqs", "subs"].forEach((t) => this.sql.exec(`DELETE FROM ${t}`));
+      ["kv", "devices", "photos", "reqs", "subs", "videos", "vparts"].forEach((t) => this.sql.exec(`DELETE FROM ${t}`));
       return json({ ok: true });
     }
     if (p === "/devices" && admin) {
-      return json({ list: this.sql.exec(`SELECT who, at, seen FROM devices`).toArray(), reqs: this.sql.exec(`SELECT id, who, at, status FROM reqs`).toArray(), v: this.get("v"), photos: this.sql.exec(`SELECT COUNT(*) AS n FROM photos`).toArray()[0].n, subs: this.sql.exec(`SELECT who, at, ok, fail, substr(endpoint, 9, 28) AS host FROM subs`).toArray() });
+      return json({ list: this.sql.exec(`SELECT who, at, seen FROM devices`).toArray(), reqs: this.sql.exec(`SELECT id, who, at, status FROM reqs`).toArray(), v: this.get("v"), photos: this.sql.exec(`SELECT COUNT(*) AS n FROM photos`).toArray()[0].n, videos: this.sql.exec(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM videos`).toArray()[0], subs: this.sql.exec(`SELECT who, at, ok, fail, substr(endpoint, 9, 28) AS host FROM subs`).toArray() });
     }
     return json({ error: "not found" }, 404);
   }

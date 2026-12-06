@@ -227,6 +227,51 @@
       URL.revokeObjectURL(url);
     }
   }
+  // 동영상 첫 장면을 그림으로 떠요 (목록에 미리 보이게). 못 뜨면 null
+  function videoPoster(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      let done = false;
+      const finish = (blob) => { if (done) return; done = true; clearTimeout(tm); URL.revokeObjectURL(url); v.removeAttribute("src"); try { v.load(); } catch (e) { /* 그만 */ } resolve(blob || null); };
+      const tm = setTimeout(() => finish(null), 6000);
+      v.muted = true; v.playsInline = true; v.preload = "auto";
+      v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+      v.onloadeddata = () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 3); } catch (e) { finish(null); } };
+      v.onseeked = () => {
+        try {
+          const w = v.videoWidth, h = v.videoHeight;
+          if (!w || !h) return finish(null);
+          const k = Math.min(1, 960 / Math.max(w, h));
+          const c = document.createElement("canvas");
+          c.width = Math.round(w * k); c.height = Math.round(h * k);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob((b) => finish(b), "image/jpeg", 0.8);
+        } catch (e) { finish(null); }
+      };
+      v.onerror = () => finish(null);
+      v.src = url;
+      try { v.load(); } catch (e) { /* 그만 */ }
+    });
+  }
+  const VIDEO_MAX = 200 * 1024 * 1024;
+  function mediaUrl(name) { return Store.isVideo(name) ? Store.photoUrl(Store.posterOf(name)) : Store.photoUrl(name); }
+  function videoTag(name, cls) {
+    return `<video class="${cls || ""}" src="${esc(Store.videoUrl(name))}" poster="${esc(Store.photoUrl(Store.posterOf(name)))}" controls playsinline preload="metadata" data-tries="0" onerror="window.__vErr&&__vErr(this)"></video>`;
+  }
+  // 상대 폰이 아직 올리는 중이면 영상이 안 열려요 → 잠깐 뒤에 다시 불러요
+  window.__vErr = (v) => {
+    const n = Number(v.dataset.tries || 0);
+    const box = v.parentNode;
+    if (box && box.classList) box.classList.add("v-wait");
+    if (n > 40) return;
+    v.dataset.tries = String(n + 1);
+    setTimeout(() => { if (v.isConnected) { const src = v.getAttribute("src"); v.setAttribute("src", src); try { v.load(); } catch (e) { /* 그만 */ } } }, 15000);
+  };
+  document.addEventListener("loadedmetadata", (ev) => {
+    const box = ev.target && ev.target.parentNode;
+    if (box && box.classList) box.classList.remove("v-wait");
+  }, true);
   // 입력창 안의 사진 고르기 칸
   let picker = null; // { el, photos }
   function setPicker(el, photos) {
@@ -236,27 +281,42 @@
   function renderPicker() {
     if (!picker) return;
     picker.el.innerHTML =
-      picker.photos.map((name, i) => `<div class="thumb"><img src="${esc(Store.photoUrl(name))}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">${PIXEL.icon("close", 2)}</button></div>`).join("") +
+      picker.photos.map((name, i) => {
+        if (!Store.isVideo(name)) return `<div class="thumb"><img src="${esc(Store.photoUrl(name))}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">${PIXEL.icon("close", 2)}</button></div>`;
+        const pr = Store.videoProgress(name);
+        const tag = pr === null ? "" : pr < 0 ? "공간 없음" : `${Math.floor(pr * 100)}%`;
+        return `<div class="thumb vid"><img src="${esc(mediaUrl(name))}" alt="" onerror="this.classList.add('broken')"><i class="vid-play">▶</i>${tag ? `<em class="vid-up">${tag}</em>` : ""}<button type="button" data-rm="${i}" aria-label="동영상 빼기">${PIXEL.icon("close", 2)}</button></div>`;
+      }).join("") +
       `<button type="button" class="thumb add" data-add>${PIXEL.icon("camera", 3)}<b>추가</b></button>`;
   }
   async function onFiles(files) {
     if (!picker || !files.length) return;
-    toast("사진 준비 중");
+    toast("준비 중");
     for (const f of Array.from(files)) {
+      const isV = /^video\//.test(f.type || "") || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || "");
       try {
-        const blob = await shrink(f);
-        if (blob) picker.photos.push(await Store.addPhoto(blob));
+        if (isV) {
+          if (f.size > VIDEO_MAX) { toast("동영상이 너무 커요 (200MB까지). 폰에서 잘라서 넣어 줘요"); continue; }
+          const poster = await videoPoster(f);
+          picker.photos.push(await Store.addVideo(f, poster));
+        } else {
+          const blob = await shrink(f);
+          if (blob) picker.photos.push(await Store.addPhoto(blob));
+        }
       } catch (e) {
-        toast("못 읽는 사진이 있어요");
+        toast(isV ? "못 읽는 동영상이 있어요" : "못 읽는 사진이 있어요");
       }
       renderPicker();
     }
-    toast(`사진 ${picker.photos.length}장`);
+    const nv = picker.photos.filter((n) => Store.isVideo(n)).length, np = picker.photos.length - nv;
+    toast([np ? `사진 ${np}장` : "", nv ? `동영상 ${nv}개` : ""].filter(Boolean).join(" · ") + (nv ? " (동영상은 뒤에서 천천히 올라가요)" : ""));
   }
   function galleryHtml(photos, alt) {
     photos = (photos || []).filter(Boolean);
     if (!photos.length) return "";
-    const imgs = photos.map((name, i) => `<img src="${esc(Store.photoUrl(name))}" alt="${esc(alt || "")}" data-i="${i}" loading="lazy" onerror="this.classList.add('broken')">`).join("");
+    const imgs = photos.map((name, i) => Store.isVideo(name)
+      ? `<div class="gv" data-i="${i}">${videoTag(name)}<span class="gv-wait">올리는 중이에요</span></div>`
+      : `<img src="${esc(Store.photoUrl(name))}" alt="${esc(alt || "")}" data-i="${i}" loading="lazy" onerror="this.classList.add('broken')">`).join("");
     const many = photos.length > 1;
     return `<div class="gallery" data-photos="${esc(JSON.stringify(photos))}">
       <div class="gallery-track">${imgs}</div>
@@ -273,11 +333,12 @@
       const count = box.querySelector(".gallery-count");
       if (count) count.textContent = `${Math.min(n, i + 1)}/${n}`;
       box.querySelectorAll(".gallery-dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+      Array.from(track.children).forEach((c, k) => { const v = c.tagName === "VIDEO" ? c : c.querySelector && c.querySelector("video"); if (v && k !== i && !v.paused) v.pause(); });
     });
   }
   function openLightbox(photos, index) {
     const lb = $("lightbox");
-    $("lightboxTrack").innerHTML = photos.map((name) => `<img src="${esc(Store.photoUrl(name))}" alt="">`).join("");
+    $("lightboxTrack").innerHTML = photos.map((name) => Store.isVideo(name) ? videoTag(name, "lb-v") : `<img src="${esc(Store.photoUrl(name))}" alt="">`).join("");
     $("lightboxCount").textContent = `${index + 1}/${photos.length}`;
     $("lightboxCount").hidden = photos.length < 2;
     lb.hidden = false;
@@ -288,6 +349,8 @@
   }
   function closeLightbox() {
     $("lightbox").hidden = true;
+    $("lightboxTrack").querySelectorAll("video").forEach((v) => v.pause());
+    $("lightboxTrack").innerHTML = "";
     document.body.classList.remove("no-scroll");
     Nav.sync();
   }
@@ -1215,6 +1278,7 @@
       if (t.id === "lightboxTrack") {
         const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
         $("lightboxCount").textContent = `${Math.min(t.children.length, i + 1)}/${t.children.length}`;
+        Array.from(t.children).forEach((c, k) => { if (c.tagName === "VIDEO" && k !== i && !c.paused) c.pause(); });
       } else {
         onGalleryScroll(t);
       }
@@ -1253,6 +1317,11 @@
         picker.photos.splice(Number(rm.dataset.rm), 1);
         renderPicker();
       }
+    });
+    let vRaf = 0;
+    window.addEventListener("hsd-video", () => {
+      cancelAnimationFrame(vRaf);
+      vRaf = requestAnimationFrame(() => { if (picker && picker.el.isConnected && picker.photos.some((n) => Store.isVideo(n))) renderPicker(); });
     });
     $("filePick").addEventListener("change", (ev) => {
       const files = ev.target.files;

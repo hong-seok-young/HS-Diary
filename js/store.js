@@ -231,13 +231,18 @@
     });
   }
   const pendingPhotos = new Map(); // 아직 저장소에 안 올라간 사진
+  const pendingVideos = new Map(); // 아직 다 안 올라간 동영상 (조각씩 따로 올려요)
+  const isVideo = (name) => /\.(mp4|mov|webm|m4v|3gp)$/i.test(String(name || ""));
+  const posterOf = (name) => String(name || "").replace(/\.\w+$/, ".jpg");
   const ready = openIdb().then(async (h) => {
     idb = h;
     (await idbAll()).forEach((rec) => {
-      pendingPhotos.set(rec.name, rec.blob);
+      if (rec.video) pendingVideos.set(rec.name, rec.blob);
+      else pendingPhotos.set(rec.name, rec.blob);
       photoUrls.set(rec.name, URL.createObjectURL(rec.blob));
     });
-    if (pendingPhotos.size) emit();
+    if (pendingPhotos.size || pendingVideos.size) emit();
+    if (pendingVideos.size) setTimeout(() => videoLoop(), 1500);
   });
 
   // ---------- 서버와 맞추기 ----------
@@ -284,6 +289,55 @@
       else throw new Error("photo " + res.status);
     }
   }
+  // 동영상: 1.8MB 조각으로 나눠 하나씩 올려요. 어디까지 올렸는지 적어 두고, 끊기면 거기서부터 다시.
+  // 일기·기록 저장(sync)은 이걸 기다리지 않아요. 상대 폰에는 다 올라간 뒤에 보여요.
+  const VCH = 1800000;
+  const vProg = new Map(); // 이름 → 0~1
+  let vRunning = false;
+  let vTimer = null;
+  function vNotify() {
+    try { window.dispatchEvent(new CustomEvent("hsd-video")); } catch (e) { /* 옛 폰 */ }
+  }
+  async function videoLoop() {
+    if (vRunning || !API) return;
+    vRunning = true;
+    clearTimeout(vTimer);
+    let wait = 0;
+    try {
+      await ready;
+      if (!token()) { wait = 8000; return; }
+      for (const [name, blob] of Array.from(pendingVideos.entries())) {
+        const n = Math.max(1, Math.ceil(blob.size / VCH));
+        const type = /^video\/[\w.+-]+$/.test(blob.type || "") && blob.type !== "video/quicktime" ? blob.type : "video/mp4";
+        let idx = Number(ls("hsd.vdone." + name)) || 0;
+        while (idx < n) {
+          const part = blob.slice(idx * VCH, Math.min(blob.size, (idx + 1) * VCH));
+          const res = await fetch(`${API}/video/${encodeURIComponent(name)}/${idx}?n=${n}&size=${blob.size}&type=${encodeURIComponent(type)}`, { method: "PUT", headers: Object.assign({ "Content-Type": "application/octet-stream" }, auth()), body: part });
+          if (res.status === 507) { vProg.set(name, -1); vNotify(); setStatus(status.state, "동영상 저장 공간이 다 찼어요"); break; }
+          if (!res.ok) throw new Error("video " + res.status);
+          idx++;
+          ls("hsd.vdone." + name, String(idx));
+          vProg.set(name, idx / n);
+          vNotify();
+        }
+        if (idx >= n) {
+          pendingVideos.delete(name);
+          ls("hsd.vdone." + name, null);
+          vProg.delete(name);
+          await idbDelete(name);
+          vNotify();
+        }
+      }
+    } catch (e) {
+      wait = 15000; // 인터넷이 끊겼으면 조금 뒤에 이어서
+    } finally {
+      vRunning = false;
+      if (wait && pendingVideos.size) vTimer = setTimeout(videoLoop, wait);
+    }
+  }
+  window.addEventListener("online", () => videoLoop());
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && pendingVideos.size) videoLoop(); });
+
   // 새 폰이 들어오려고 하면 허락을 물어봐요
   let pendingJoins = [];
   async function checkPending() {
@@ -499,6 +553,41 @@
     },
     pendingPhotoCount() {
       return pendingPhotos.size;
+    },
+    // 동영상: file 은 고른 파일 그대로, poster 는 첫 장면 그림(jpg, 없어도 돼요)
+    isVideo,
+    posterOf,
+    async addVideo(file, poster) {
+      await ready;
+      const base = uid("vd");
+      const ext = /webm/.test(file.type || "") ? ".webm" : ".mp4";
+      const name = base + ext;
+      if (poster) {
+        const pn = posterOf(name);
+        pendingPhotos.set(pn, poster);
+        photoUrls.set(pn, URL.createObjectURL(poster));
+        await idbPut({ name: pn, blob: poster });
+      }
+      pendingVideos.set(name, file);
+      photoUrls.set(name, URL.createObjectURL(file));
+      await idbPut({ name, blob: file, video: true });
+      vProg.set(name, 0);
+      schedule();
+      setTimeout(() => videoLoop(), 300);
+      return name;
+    },
+    videoUrl(name) {
+      if (!name) return "";
+      if (photoUrls.has(name)) return photoUrls.get(name);
+      return `${API}/video/${encodeURIComponent(name)}?k=${encodeURIComponent(token())}`;
+    },
+    // 이 폰에서 올리는 중이면 0~1, 공간이 없으면 -1, 다 올렸거나 상관없으면 null
+    videoProgress(name) {
+      if (!pendingVideos.has(name)) return null;
+      return vProg.has(name) ? vProg.get(name) : (Number(ls("hsd.vdone." + name)) || 0) / Math.max(1, Math.ceil(pendingVideos.get(name).size / VCH));
+    },
+    pendingVideoCount() {
+      return pendingVideos.size;
     },
     // 연결
     token,
