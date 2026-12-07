@@ -371,7 +371,7 @@
     const note = got.orig ? "" : got.isV ? " (따로 채운 원본이 없어서 올라간 파일 그대로예요)" : " (원본이 없어서 앱에 올라간 크기예요. '원본' 단추로 채울 수 있어요)";
     await deliver([got.file], note, got.orig ? "원본을 저장했어요" : "저장했어요");
   }
-  // 여러 개: 낱개(each) 또는 묶음 zip(zip)
+  // 여러 개: 전부 낱개로
   async function saveMany(names, mode) {
     if (!names.length || saving) return;
     saving = true;
@@ -387,53 +387,7 @@
     const miss = names.length - got.length;
     const notOrig = got.filter((g) => !g.orig && !g.isV).length;
     const note = (miss ? ` (${miss}개는 못 받았어요)` : "") + (notOrig ? ` (사진 ${notOrig}장은 원본이 없어서 앱에 올라간 크기예요)` : "");
-    if (mode === "zip") {
-      toast("묶는 중");
-      const used = {};
-      const zip = await makeZip(got.map((g) => { let n = g.file.name; if (used[n]) n = n.replace(/(\.\w+)$/, `-${used[n]}$1`); used[g.file.name] = (used[g.file.name] || 0) + 1; return { name: n, blob: g.file }; }));
-      const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
-      const file = new File([zip], `hs-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${got.length}.zip`, { type: "application/zip" });
-      await deliver([file], note, `${got.length}개를 묶어서 저장했어요`);
-    } else {
-      await deliver(got.map((g) => g.file), note, `${got.length}개를 저장했어요`);
-    }
-  }
-  // 압축 없이 묶는 zip (사진·동영상은 이미 압축돼 있어서 그대로 담아요)
-  let crcTable = null;
-  function crc32(u8, c) {
-    if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let x = n; for (let k = 0; k < 8; k++) x = x & 1 ? 0xedb88320 ^ (x >>> 1) : x >>> 1; crcTable[n] = x >>> 0; } }
-    c = ~c >>> 0;
-    for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 255] ^ (c >>> 8);
-    return ~c >>> 0;
-  }
-  async function makeZip(items) {
-    const enc = new TextEncoder(), parts = [], central = [];
-    const d = new Date();
-    const dtime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
-    const ddate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-    let off = 0;
-    for (const it of items) {
-      const name = enc.encode(it.name), size = it.blob.size;
-      let crc = 0;
-      const CH = 8 * 1024 * 1024; // 큰 동영상도 조금씩 읽어요
-      for (let p = 0; p < size; p += CH) crc = crc32(new Uint8Array(await it.blob.slice(p, p + CH).arrayBuffer()), crc);
-      const h = new DataView(new ArrayBuffer(30));
-      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
-      h.setUint16(10, dtime, true); h.setUint16(12, ddate, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
-      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
-      parts.push(h, name, it.blob);
-      const c = new DataView(new ArrayBuffer(46));
-      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
-      c.setUint16(12, dtime, true); c.setUint16(14, ddate, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
-      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
-      central.push(c, name);
-      off += 30 + name.length + size;
-    }
-    const csize = central.reduce((m, x) => m + x.byteLength, 0);
-    const e = new DataView(new ArrayBuffer(22));
-    e.setUint32(0, 0x06054b50, true); e.setUint16(8, items.length, true); e.setUint16(10, items.length, true);
-    e.setUint32(12, csize, true); e.setUint32(16, off, true);
-    return new Blob([...parts, ...central, e], { type: "application/zip" });
+    await deliver(got.map((g) => g.file), note, `${got.length}개를 저장했어요`);
   }
   // 저장 단추: 하나면 바로, 여러 개면 고르게
   let dlNames = [], dlCur = "";
@@ -444,7 +398,9 @@
     dlNames = names; dlCur = cur || names[0];
     const nv = names.filter((n) => Store.isVideo(n)).length, np = names.length - nv;
     $("dlInfo").textContent = `이 게시물에 ${[np ? `사진 ${np}장` : "", nv ? `동영상 ${nv}개` : ""].filter(Boolean).join(" · ")}`;
-    $("dlZipNote").textContent = isIOS ? "아이폰은 묶음(zip)이 사진 앱이 아니라 '파일' 앱에 들어가요" : "";
+    const curV = Store.isVideo(dlCur);
+    $("dlOne").textContent = `지금 이 ${curV ? "영상" : "사진"}만 저장`;
+    $("dlAll").textContent = `전체 ${np && nv ? "사진·영상" : nv ? "영상" : "사진"} 저장`;
     openModal($("dlModal"));
   }
   // ---------- 원본 채우기: 앨범에서 고르면 그림을 비교해서 맞는 기록에 원본을 붙여요 ----------
