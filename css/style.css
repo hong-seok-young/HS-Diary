@@ -812,10 +812,13 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .gallery-track::-webkit-scrollbar { display: none; }
+/* 사진은 자르지 않고 원래 비율 그대로. 넘길 때 갤러리 높이가 그 사진에 맞춰 바뀌어요 (빈칸 없이) */
+.gallery-track:not(#lightboxTrack) { align-items: flex-start; transition: height .25s var(--ease); }
 .gallery-track img {
-  flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;
+  flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: contain; display: block;
   scroll-snap-align: center; scroll-snap-stop: always; cursor: zoom-in; background: #f3ead6;
 }
+.gv-probe { display: none !important; }
 .gallery-track img.broken { opacity: .25; }
 .gallery-count {
   position: absolute; top: 8px; right: 8px; padding: 0 6px; color: var(--panel); background: rgba(91, 70, 56, .75);
@@ -855,8 +858,8 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .thumb .vid-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; color: #fffcf3; background: rgba(40, 30, 24, .7); border-radius: 50%; pointer-events: none; }
 .thumb .vid-up { position: absolute; left: 2px; right: 2px; bottom: 2px; font-style: normal; font-size: 11px; line-height: 16px; text-align: center; color: #fffcf3; background: rgba(40, 30, 24, .72); pointer-events: none; }
 /* 동영상: 갤러리 안에서 바로 재생 */
-.gallery-track .gv { flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 3; position: relative; scroll-snap-align: center; scroll-snap-stop: always; background: #2a1f18; }
-.gallery-track .gv video { width: 100%; height: 100%; object-fit: contain; display: block; background: #2a1f18; }
+.gallery-track .gv { flex: 0 0 100%; width: 100%; aspect-ratio: 9 / 16; position: relative; scroll-snap-align: center; scroll-snap-stop: always; background: #2a1f18; }
+.gallery-track .gv video { width: 100%; height: 100%; object-fit: cover; display: block; background: #2a1f18; }
 .gallery-track .gv .gv-wait { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 2px 10px; color: #fffcf3; background: rgba(40, 30, 24, .78); pointer-events: none; white-space: nowrap; }
 .gallery-track .gv.v-wait .gv-wait { display: block; }
 .lightbox .gallery-track video.lb-v { flex: 0 0 100%; width: 100%; height: 100vh; height: 100dvh; object-fit: contain; scroll-snap-align: center; background: none; }
@@ -2054,10 +2057,7 @@ body.trip-on .back-btn i::after { background: #fff; }
 .ig-edit { flex: 0 0 auto; min-height: 32px; }
 .ig-media { position: relative; touch-action: manipulation; }
 .ig .gallery { margin: 0; box-shadow: none; background: #2a1f18; }
-/* 게시물 사진은 자르지 않고 원래 비율 그대로 (너무 길면 화면 높이에 맞춰 양옆을 비워요) */
-.ig .gallery-track { align-items: center; }
-.ig .gallery-track img { aspect-ratio: 1 / 1; height: auto; max-height: 82vh; max-height: 82dvh; object-fit: contain; background: #2a1f18; cursor: pointer; }
-.ig .gallery-track .gv { aspect-ratio: 1 / 1; max-height: 82vh; max-height: 82dvh; }
+.ig .gallery-track img { background: #2a1f18; cursor: pointer; }
 .ig-text { aspect-ratio: 2 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: var(--sky); color: var(--ink); text-align: center; touch-action: manipulation; }
 .ig-text b { font-weight: normal; font-size: 20px; line-height: 26px; }
 .ig-text.cat-travel { background: var(--mint); }

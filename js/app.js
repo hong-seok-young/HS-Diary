@@ -274,18 +274,36 @@
     clearTimeout(arSave);
     arSave = setTimeout(() => { try { localStorage.setItem("hsd.ar", JSON.stringify(arMap)); } catch (e) { /* 꽉 찼으면 그냥 둬요 */ } }, 500);
   }
+  // 갤러리 높이를 지금 보이는 사진·영상 높이에 맞춰요 (위아래 빈칸 없이)
+  // 갤러리 폭이 바뀌면(스크롤 막대, 화면 돌리기) 높이도 다시 맞춰요
+  const galleryRO = window.ResizeObserver ? new ResizeObserver((list) => list.forEach((en) => { const t = en.target; if (t._w !== t.clientWidth) { t._w = t.clientWidth; fitGallery(t); } })) : null;
+  function fitGallery(track) {
+    if (!track || track.id === "lightboxTrack" || !track.children.length) return;
+    if (galleryRO && !track._ro) { track._ro = true; track._w = track.clientWidth; galleryRO.observe(track); }
+    const i = Math.min(track.children.length - 1, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)));
+    const c = track.children[i];
+    const h = c ? c.offsetHeight : 0; // 등장 움직임(크기 변화) 중에도 원래 크기로 재요
+    if (h > 0) track.style.height = Math.round(h) + "px";
+  }
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".gallery-track").forEach((t) => { if (t.style.height) { t.style.height = ""; fitGallery(t); } });
+  });
   document.addEventListener("load", (ev) => {
     const img = ev.target;
     if (!img || img.tagName !== "IMG" || !img.dataset || !img.dataset.n) return;
     arRemember(img.dataset.n, img.naturalWidth, img.naturalHeight);
-    if (!img.style.aspectRatio) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    // 동영상 첫 장면 그림으로 영상 비율을 미리 알아요 (아이폰은 누르기 전엔 영상 크기를 안 알려 줘서)
+    const target = img.classList.contains("gv-probe") ? img.parentNode : img;
+    if (target && !target.style.aspectRatio) target.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    fitGallery(img.closest(".gallery-track"));
   }, true);
   document.addEventListener("loadedmetadata", (ev) => {
     const v = ev.target;
     if (!v || v.tagName !== "VIDEO" || !v.dataset || !v.dataset.n || !v.videoWidth) return;
     arRemember(v.dataset.n, v.videoWidth, v.videoHeight);
     const box = v.closest(".gv");
-    if (box && !box.style.aspectRatio) box.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
+    if (box) box.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
+    fitGallery(v.closest(".gallery-track"));
   }, true);
   const VIDEO_MAX = 200 * 1024 * 1024;
   function mediaUrl(name) { return Store.isVideo(name) ? Store.photoUrl(Store.posterOf(name)) : Store.photoUrl(name); }
@@ -348,7 +366,7 @@
     photos = (photos || []).filter(Boolean);
     if (!photos.length) return "";
     const imgs = photos.map((name, i) => Store.isVideo(name)
-      ? `<div class="gv" data-i="${i}"${arOf(name) ? ` style="aspect-ratio:${arOf(name)}"` : ""}>${videoTag(name)}<span class="gv-wait">올리는 중이에요</span></div>`
+      ? `<div class="gv" data-i="${i}"${arOf(name) ? ` style="aspect-ratio:${arOf(name)}"` : ""}>${videoTag(name)}${arOf(name) ? "" : `<img class="gv-probe" src="${esc(Store.photoUrl(Store.posterOf(name)))}" data-n="${esc(name)}" alt="">`}<span class="gv-wait">올리는 중이에요</span></div>`
       : `<img src="${esc(Store.photoUrl(name))}" alt="${esc(alt || "")}" data-i="${i}" data-n="${esc(name)}"${arOf(name) ? ` style="aspect-ratio:${arOf(name)}"` : ""} loading="lazy" onerror="this.classList.add('broken')">`).join("");
     const many = photos.length > 1;
     return `<div class="gallery" data-photos="${esc(JSON.stringify(photos))}">
@@ -367,6 +385,7 @@
       if (count) count.textContent = `${Math.min(n, i + 1)}/${n}`;
       box.querySelectorAll(".gallery-dots i").forEach((d, k) => d.classList.toggle("on", k === i));
       Array.from(track.children).forEach((c, k) => { const v = c.tagName === "VIDEO" ? c : c.querySelector && c.querySelector("video"); if (v && k !== i && !v.paused) v.pause(); });
+      fitGallery(track);
     });
   }
   function openLightbox(photos, index) {
@@ -1037,6 +1056,7 @@
     const list = logList();
     const html = list.map(igPostHtml).join("") || '<p class="empty">지금은 볼 게시물이 없어요</p>';
     if (window.MORPH) MORPH(box, html); else box.innerHTML = html;
+    box.querySelectorAll(".gallery-track").forEach(fitGallery);
   }
   function openIgView(id) {
     const v = $("igView");
@@ -1132,6 +1152,7 @@
     const html = state.lmode === "feed" ? list.map(igPostHtml).join("") : `<div class="ig-grid">${list.map(tileHtml).join("")}</div>`;
     if (tl.dataset.mode !== state.lmode) { tl.innerHTML = html; tl.dataset.mode = state.lmode; }
     else if (window.MORPH) MORPH(tl, html); else tl.innerHTML = html;
+    tl.querySelectorAll(".gallery-track").forEach(fitGallery);
     renderIgView();
   }
 
@@ -1279,6 +1300,7 @@
     const list = sortedPosts();
     const html = list.map(postHtml).join("");
     if (window.MORPH) MORPH($("postList"), html); else $("postList").innerHTML = html;
+    $("postList").querySelectorAll(".gallery-track").forEach(fitGallery);
     $("postEmpty").hidden = list.length > 0;
     // 일기장을 보고 있으면 상대가 남긴 것은 본 걸로
     try { localStorage.setItem("hsd.dseen", String(Date.now())); } catch (e) { /* 그냥 둬요 */ }
