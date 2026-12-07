@@ -2054,7 +2054,10 @@ body.trip-on .back-btn i::after { background: #fff; }
 .ig-edit { flex: 0 0 auto; min-height: 32px; }
 .ig-media { position: relative; touch-action: manipulation; }
 .ig .gallery { margin: 0; box-shadow: none; background: #2a1f18; }
-.ig .gallery-track img, .ig .gallery-track .gv { aspect-ratio: 1 / 1; cursor: pointer; }
+/* 게시물 사진은 자르지 않고 원래 비율 그대로 (너무 길면 화면 높이에 맞춰 양옆을 비워요) */
+.ig .gallery-track { align-items: center; }
+.ig .gallery-track img { aspect-ratio: 1 / 1; height: auto; max-height: 82vh; max-height: 82dvh; object-fit: contain; background: #2a1f18; cursor: pointer; }
+.ig .gallery-track .gv { aspect-ratio: 1 / 1; max-height: 82vh; max-height: 82dvh; }
 .ig-text { aspect-ratio: 2 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: var(--sky); color: var(--ink); text-align: center; touch-action: manipulation; }
 .ig-text b { font-weight: normal; font-size: 20px; line-height: 26px; }
 .ig-text.cat-travel { background: var(--mint); }

@@ -536,9 +536,10 @@
       return Object.keys(db.pairs).filter((k) => k.indexOf(prefix) === 0);
     },
     // 사진
-    async addPhoto(blob) {
+    // dims: {w, h} 를 주면 이름에 비율을 넣어요 (불러오기 전에도 자리를 맞게 잡으려고)
+    async addPhoto(blob, dims) {
       await ready;
-      const name = uid("ph") + ".jpg";
+      const name = uid("ph") + (dims && dims.w && dims.h ? `_${dims.w}x${dims.h}` : "") + ".jpg";
       pendingPhotos.set(name, blob);
       photoUrls.set(name, URL.createObjectURL(blob));
       await idbPut({ name, blob });
@@ -561,7 +562,7 @@
       await ready;
       const base = uid("vd");
       const ext = /webm/.test(file.type || "") ? ".webm" : ".mp4";
-      const name = base + ext;
+      const name = base + (poster && poster.w && poster.h ? `_${poster.w}x${poster.h}` : "") + ext;
       if (poster) {
         const pn = posterOf(name);
         pendingPhotos.set(pn, poster);

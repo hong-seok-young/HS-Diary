@@ -223,7 +223,9 @@
       c.width = Math.max(1, Math.round(img.naturalWidth * k));
       c.height = Math.max(1, Math.round(img.naturalHeight * k));
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      return await new Promise((resolve) => c.toBlob(resolve, "image/jpeg", 0.84));
+      const out = await new Promise((resolve) => c.toBlob(resolve, "image/jpeg", 0.84));
+      if (out) { out.w = c.width; out.h = c.height; }
+      return out;
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -247,7 +249,7 @@
           const c = document.createElement("canvas");
           c.width = Math.round(w * k); c.height = Math.round(h * k);
           c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-          c.toBlob((b) => finish(b), "image/jpeg", 0.8);
+          c.toBlob((b) => { if (b) { b.w = w; b.h = h; } finish(b); }, "image/jpeg", 0.8);
         } catch (e) { finish(null); }
       };
       v.onerror = () => finish(null);
@@ -255,10 +257,40 @@
       try { v.load(); } catch (e) { /* 그만 */ }
     });
   }
+  // 사진·동영상 비율: 이름에 적혀 있으면 그걸, 아니면 한 번 불러온 뒤 기억해 둔 값을 써요 (자리를 미리 잡아 화면이 덜 튀게)
+  let arMap = {};
+  try { arMap = JSON.parse(localStorage.getItem("hsd.ar") || "{}") || {}; } catch (e) { arMap = {}; }
+  let arSave = 0;
+  function arOf(name) {
+    const m = /_(\d+)x(\d+)\.\w+$/.exec(name || "");
+    if (m) return `${m[1]} / ${m[2]}`;
+    return arMap[name] || "";
+  }
+  function arRemember(name, w, h) {
+    if (!name || !w || !h || /_(\d+)x(\d+)\.\w+$/.test(name)) return;
+    const v = `${w} / ${h}`;
+    if (arMap[name] === v) return;
+    arMap[name] = v;
+    clearTimeout(arSave);
+    arSave = setTimeout(() => { try { localStorage.setItem("hsd.ar", JSON.stringify(arMap)); } catch (e) { /* 꽉 찼으면 그냥 둬요 */ } }, 500);
+  }
+  document.addEventListener("load", (ev) => {
+    const img = ev.target;
+    if (!img || img.tagName !== "IMG" || !img.dataset || !img.dataset.n) return;
+    arRemember(img.dataset.n, img.naturalWidth, img.naturalHeight);
+    if (!img.style.aspectRatio) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+  }, true);
+  document.addEventListener("loadedmetadata", (ev) => {
+    const v = ev.target;
+    if (!v || v.tagName !== "VIDEO" || !v.dataset || !v.dataset.n || !v.videoWidth) return;
+    arRemember(v.dataset.n, v.videoWidth, v.videoHeight);
+    const box = v.closest(".gv");
+    if (box && !box.style.aspectRatio) box.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
+  }, true);
   const VIDEO_MAX = 200 * 1024 * 1024;
   function mediaUrl(name) { return Store.isVideo(name) ? Store.photoUrl(Store.posterOf(name)) : Store.photoUrl(name); }
   function videoTag(name, cls) {
-    return `<video class="${cls || ""}" src="${esc(Store.videoUrl(name))}" poster="${esc(Store.photoUrl(Store.posterOf(name)))}" controls playsinline preload="metadata" data-tries="0" onerror="window.__vErr&&__vErr(this)"></video>`;
+    return `<video class="${cls || ""}" data-n="${esc(name)}" src="${esc(Store.videoUrl(name))}" poster="${esc(Store.photoUrl(Store.posterOf(name)))}" controls playsinline preload="metadata" data-tries="0" onerror="window.__vErr&&__vErr(this)"></video>`;
   }
   // 상대 폰이 아직 올리는 중이면 영상이 안 열려요 → 잠깐 뒤에 다시 불러요
   window.__vErr = (v) => {
@@ -302,7 +334,7 @@
           picker.photos.push(await Store.addVideo(f, poster));
         } else {
           const blob = await shrink(f);
-          if (blob) picker.photos.push(await Store.addPhoto(blob));
+          if (blob) picker.photos.push(await Store.addPhoto(blob, { w: blob.w, h: blob.h }));
         }
       } catch (e) {
         toast(isV ? "못 읽는 동영상이 있어요" : "못 읽는 사진이 있어요");
@@ -316,8 +348,8 @@
     photos = (photos || []).filter(Boolean);
     if (!photos.length) return "";
     const imgs = photos.map((name, i) => Store.isVideo(name)
-      ? `<div class="gv" data-i="${i}">${videoTag(name)}<span class="gv-wait">올리는 중이에요</span></div>`
-      : `<img src="${esc(Store.photoUrl(name))}" alt="${esc(alt || "")}" data-i="${i}" loading="lazy" onerror="this.classList.add('broken')">`).join("");
+      ? `<div class="gv" data-i="${i}"${arOf(name) ? ` style="aspect-ratio:${arOf(name)}"` : ""}>${videoTag(name)}<span class="gv-wait">올리는 중이에요</span></div>`
+      : `<img src="${esc(Store.photoUrl(name))}" alt="${esc(alt || "")}" data-i="${i}" data-n="${esc(name)}"${arOf(name) ? ` style="aspect-ratio:${arOf(name)}"` : ""} loading="lazy" onerror="this.classList.add('broken')">`).join("");
     const many = photos.length > 1;
     return `<div class="gallery" data-photos="${esc(JSON.stringify(photos))}">
       <div class="gallery-track">${imgs}</div>
@@ -1013,8 +1045,20 @@
     $("igViewList").innerHTML = "";
     renderIgView();
     openModal(v);
-    const el = $("igViewList").querySelector(`.ig[data-id="${CSS.escape(id)}"]`);
-    $("igViewList").scrollTop = el ? el.offsetTop - 2 : 0;
+    const L = $("igViewList");
+    const el = L.querySelector(`.ig[data-id="${CSS.escape(id)}"]`);
+    L.scrollTop = el ? el.offsetTop - 2 : 0;
+    // 위쪽 사진이 늦게 불러와져 키가 바뀌어도, 손대기 전까지는 고른 게시물이 맨 위에 있게 해요
+    if (el) {
+      let touched = false;
+      const stop = () => { touched = true; };
+      L.addEventListener("touchstart", stop, { once: true, passive: true });
+      L.addEventListener("wheel", stop, { once: true, passive: true });
+      const fix = () => { if (!touched && !$("igView").hidden) L.scrollTop = el.offsetTop - 2; };
+      L.addEventListener("load", fix, true);
+      L.addEventListener("loadedmetadata", fix, true);
+      setTimeout(() => { L.removeEventListener("load", fix, true); L.removeEventListener("loadedmetadata", fix, true); }, 4000);
+    }
   }
   // 두 번 톡: 내 하트 다섯 개
   function igLike(post) {
