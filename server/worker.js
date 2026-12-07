@@ -232,6 +232,13 @@ export class Couple extends DurableObject {
       return json({ list: rows.map((r) => ({ kind: r.kind, id: r.id, at: r.at, rec: JSON.parse(r.rec) })) });
     }
 
+    // 서버에 있는 사진·동영상 이름 전부 (어디에도 안 붙은 것을 찾을 때 써요)
+    if (p === "/media" && req.method === "GET") {
+      return json({
+        photos: this.sql.exec(`SELECT name FROM photos`).toArray().map((r) => r.name),
+        videos: this.sql.exec(`SELECT v.name FROM videos v WHERE (SELECT COUNT(*) FROM vparts p WHERE p.name = v.name) >= v.n ORDER BY v.at`).toArray().map((r) => r.name),
+      });
+    }
     // 관리용: 예전 백업에 남아 있던 내용을 보관함에 넣어요
     if (p === "/archive/import" && req.method === "POST" && admin) {
       const b = await req.json().catch(() => ({}));

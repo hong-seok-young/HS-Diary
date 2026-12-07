@@ -956,7 +956,18 @@
       </article>`;
   }
   // ---------- 지운 것 (서버 보관함) ----------
-  let trashCache = null;
+  let trashCache = null, mediaCache = null;
+  // 서버엔 있는데 지금 기록·일기·보관함 어디에도 안 붙은 사진·동영상
+  function orphanMedia() {
+    if (!mediaCache || !trashCache) return [];
+    const used = new Set();
+    const add = (r) => mediaOf(r || {}).forEach((n) => { used.add(n); if (Store.isVideo(n)) used.add(Store.posterOf(n)); });
+    ["entries", "diary"].forEach((k) => Store.list(k).forEach(add));
+    trashCache.forEach((a) => add(a.rec));
+    const vids = mediaCache.videos || [];
+    const posters = new Set(vids.map((n) => Store.posterOf(n)));
+    return vids.filter((n) => !used.has(n)).concat((mediaCache.photos || []).filter((n) => !used.has(n) && !posters.has(n)));
+  }
   function trashItems() {
     if (!trashCache) return null;
     return trashCache.filter((a) => (a.kind === "entries" || a.kind === "diary") && a.rec && !Store.get(a.kind, a.id))
@@ -966,8 +977,10 @@
     const list = trashItems();
     const box = $("trashList");
     if (list === null) { box.innerHTML = `<p class="empty">${trashCache === false ? "서버에 이어져 있을 때만 볼 수 있어요" : "불러오는 중"}</p>`; return; }
-    if (!list.length) { box.innerHTML = '<p class="empty">지운 것이 없어요</p>'; return; }
-    box.innerHTML = list.map((a) => {
+    const orph = orphanMedia();
+    const orphHtml = orph.length ? `<div class="tr-item tr-orph"><div class="tr-top"><span class="tr-kind">사진</span><b>어디에도 안 붙은 사진·동영상 ${orph.length}개</b></div><div class="tr-ths" data-photos="${esc(JSON.stringify(orph))}">${orph.map((n, i) => `<button type="button" class="tr-th${Store.isVideo(n) ? " v" : ""}" data-oi="${i}"><img src="${esc(mediaUrl(n))}" alt="" loading="lazy" onerror="this.classList.add('broken')"></button>`).join("")}</div><button type="button" class="btn small primary" data-orph-new>이걸로 새 기록 만들기</button></div>` : "";
+    if (!list.length && !orph.length) { box.innerHTML = '<p class="empty">지운 것이 없어요</p>'; return; }
+    box.innerHTML = orphHtml + list.map((a) => {
       const r = a.rec, ph = mediaOf(r);
       const name = a.kind === "entries" ? r.title || "제목 없음" : String(r.text || "").split("\n")[0].slice(0, 40) || "사진 일기";
       const thumbs = ph.slice(0, 6).map((n) => `<span class="tr-th${Store.isVideo(n) ? " v" : ""}"><img src="${esc(mediaUrl(n))}" alt="" loading="lazy" onerror="this.classList.add('broken')"></span>`).join("");
@@ -978,7 +991,8 @@
     trashCache = null;
     renderTrash();
     openModal($("trashModal"));
-    const got = await Store.archive();
+    const [got, media] = await Promise.all([Store.archive(), Store.mediaList()]);
+    mediaCache = media;
     trashCache = got || false;
     renderTrash();
   }
@@ -1503,6 +1517,14 @@
     $("btnClearFilter").addEventListener("click", () => setFilter({ q: "" }));
     document.querySelectorAll("[data-trash]").forEach((b) => b.addEventListener("click", openTrash));
     $("trashList").addEventListener("click", (ev) => {
+      const th = ev.target.closest("[data-oi]");
+      if (th) { try { openLightbox(JSON.parse(th.parentNode.dataset.photos), Number(th.dataset.oi) || 0); } catch (e) { /* 그냥 둬요 */ } return; }
+      if (ev.target.closest("[data-orph-new]")) {
+        const orph = orphanMedia();
+        closeModal($("trashModal"));
+        setTimeout(() => openRecord(null, { title: "되찾은 사진", category: "etc", photos: orph }), 200);
+        return;
+      }
       const b = ev.target.closest("[data-restore]");
       if (!b || !trashCache) return;
       const [kind, id] = b.dataset.restore.split("|");

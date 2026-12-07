@@ -596,6 +596,14 @@
         return (await r.json()).list || [];
       } catch (e) { return null; }
     },
+    async mediaList() {
+      await ready;
+      if (!API || !token()) return null;
+      try {
+        const r = await fetch(`${API}/media?t=${Date.now()}`, { headers: auth(), cache: "no-store" });
+        return r.ok ? await r.json() : null;
+      } catch (e) { return null; }
+    },
     pendingVideoCount() {
       return pendingVideos.size;
     },
