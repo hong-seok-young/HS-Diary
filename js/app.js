@@ -29,6 +29,7 @@
     openCard: null,
     openPanel: null,
     folded: new Set(),
+    lmode: (() => { try { return localStorage.getItem("hsd.lmode") || "grid"; } catch (e) { return "grid"; } })(),
     ddayMode: 0,
   };
   let quiet = 0; // 화면에서 직접 고친 직후에는 전체를 다시 그리지 않아요.
@@ -901,22 +902,115 @@
     });
     return list;
   }
-  function cardHtml(e, i) {
+  // ---------- 기록: 인스타처럼 (격자 · 동영상 · 피드) ----------
+  const IGI = {
+    grid: '<svg viewBox="0 0 18 18" width="22" height="22" shape-rendering="crispEdges" fill="currentColor"><rect x="1" y="1" width="4" height="4"/><rect x="7" y="1" width="4" height="4"/><rect x="13" y="1" width="4" height="4"/><rect x="1" y="7" width="4" height="4"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="1" y="13" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>',
+    video: '<svg viewBox="0 0 18 18" width="22" height="22" shape-rendering="crispEdges" fill="currentColor"><path d="M3 1h12v2H3zM3 15h12v2H3zM1 3h2v12H1zM15 3h2v12h-2zM7 5h2v8H7zM9 6h2v6H9zM11 8h2v2h-2z"/></svg>',
+    feed: '<svg viewBox="0 0 18 18" width="22" height="22" shape-rendering="crispEdges" fill="currentColor"><path d="M1 1h16v9H1zM1 12h16v2H1zM1 15h10v2H1z"/></svg>',
+    play: '<svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h8v1H2zM2 11h8v1H2zM0 2h1v8H0zM11 2h1v8h-1zM1 1h1v1H1zM10 1h1v1h-1zM1 10h1v1H1zM10 10h1v1h-1zM4 3h1v6H4zM5 4h1v4H5zM6 4h1v4H6zM7 5h1v2H7z"/></svg>',
+    many: '<svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges" fill="currentColor"><path d="M3 0h9v9H3zM0 3h2v9h9v-2H2V3z"/></svg>',
+  };
+  function relDay(str) {
+    const d = parseDate(str);
+    if (!d) return "";
+    const t = today0(), n = Math.round((t - d) / 86400000);
+    if (n === 0) return "오늘";
+    if (n === 1) return "어제";
+    if (n > 1 && n < 7) return `${n}일 전`;
+    return `${d.getFullYear() !== t.getFullYear() ? d.getFullYear() + "년 " : ""}${d.getMonth() + 1}월 ${d.getDate()}일`;
+  }
+  const mediaOf = (e) => (e.photos || []).filter(Boolean);
+  function logList() {
+    const list = filteredEntries();
+    return state.lmode === "video" ? list.filter((e) => mediaOf(e).some((n) => Store.isVideo(n))) : list;
+  }
+  // 격자 칸 하나 (사진·동영상이 크게, 이름은 가운데 검은 띠로)
+  function tileHtml(e) {
     const cat = CATS[e.category] ? e.category : "etc";
-    const d = parseDate(e.date);
-    const day = d ? `${pad(d.getMonth() + 1)}.${pad(d.getDate())}` : "";
-    const open = state.openCard === e.id;
-    return `
-      <article class="card cat-${cat}${open ? " open" : ""}" data-id="${esc(e.id)}" style="--i:${Math.min(i || 0, 8)}">
-        <button class="card-head" aria-expanded="${open}">
-          <span class="cat-ico ${cat}">${PIXEL.icon(cat, 2)}</span>
-          <span class="card-title">${esc(e.title)}</span>
-          <span class="mini-heart">${miniHeartHtml(e.id)}</span>
-          <span class="card-day">${day}</span>
-          <span class="chev">${PIXEL.icon("down", 2)}</span>
-        </button>
-        <div class="card-body fold${open ? " is-open" : ""}"><div class="fold-in">${open ? entryDetail(e) : ""}</div></div>
+    const ph = mediaOf(e);
+    const first = state.lmode === "video" ? ph.find((n) => Store.isVideo(n)) || ph[0] : ph[0];
+    const hasV = ph.some((n) => Store.isVideo(n));
+    const badge = hasV ? `<i class="ig-badge">${IGI.play}</i>` : ph.length > 1 ? `<i class="ig-badge">${IGI.many}</i>` : "";
+    const pic = first ? `<img src="${esc(mediaUrl(first))}" alt="" loading="lazy" onerror="this.classList.add('broken')">` : `<span class="ig-noimg">${PIXEL.icon(cat, 4)}</span>`;
+    return `<button type="button" class="ig-tile cat-${cat}${first ? "" : " text"}" data-open="${esc(e.id)}" data-id="${esc(e.id)}" aria-label="${esc(e.title || CATS[cat])}">${pic}${badge}<span class="ig-label">${esc(e.title || CATS[cat])}</span></button>`;
+  }
+  // 게시물 하나 (인스타 게시물처럼)
+  function igPostHtml(e) {
+    const cat = CATS[e.category] ? e.category : "etc";
+    const ph = mediaOf(e);
+    const memo = e.memo || "";
+    const long = memo.length > 70 || memo.split("\n").length > 2;
+    const media = ph.length ? galleryHtml(ph, e.title) : `<div class="ig-text cat-${cat}">${PIXEL.icon(cat, 5)}<b>${esc(e.title)}</b></div>`;
+    return `<article class="ig cat-${cat}" data-id="${esc(e.id)}">
+        <header class="ig-head">
+          <span class="ig-ava cat-ico ${cat}">${PIXEL.icon(cat, 2)}</span>
+          <div class="ig-who"><b>${esc(e.title)}</b>${e.place ? `<a class="ig-place" href="${esc(mapUrl(e))}" target="_blank" rel="noopener">${PIXEL.icon("pin", 1)}${esc(e.place)}</a>` : `<span>${esc(CATS[cat])}</span>`}</div>
+          <button type="button" class="link ig-edit" data-edit>수정</button>
+        </header>
+        <div class="ig-media">${media}<span class="ig-pop" aria-hidden="true">${PIXEL.sprite("heartOn", 10)}</span></div>
+        <div class="hearts-box">${heartsBlock("h:" + e.id)}</div>
+        ${memo ? `<p class="ig-memo${long ? " clamp" : ""}"><b>${esc(CATS[cat])}</b> ${esc(memo)}</p>${long ? '<button type="button" class="link more" data-more>더 보기</button>' : ""}` : ""}
+        ${(e.tags || []).length ? `<div class="tags">${e.tags.map((t) => `<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
+        ${feedbackHtml(e.id)}
+        <time class="ig-date">${esc(relDay(e.date))}</time>
       </article>`;
+  }
+  // 칸을 누르면 그 게시물부터 아래로 넘겨 보는 화면
+  function renderIgView() {
+    const box = $("igViewList");
+    if (!box || $("igView").hidden) return;
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#igView .cmt-form");
+    if (typing && document.activeElement.value) { refreshFb(""); return; }
+    const list = logList();
+    const html = list.map(igPostHtml).join("") || '<p class="empty">지금은 볼 게시물이 없어요</p>';
+    if (window.MORPH) MORPH(box, html); else box.innerHTML = html;
+  }
+  function openIgView(id) {
+    const v = $("igView");
+    $("igViewTitle").textContent = state.lmode === "video" ? "동영상" : "기록";
+    v.hidden = false;
+    $("igViewList").innerHTML = "";
+    renderIgView();
+    openModal(v);
+    const el = $("igViewList").querySelector(`.ig[data-id="${CSS.escape(id)}"]`);
+    $("igViewList").scrollTop = el ? el.offsetTop - 2 : 0;
+  }
+  // 두 번 톡: 내 하트 다섯 개
+  function igLike(post) {
+    const me = Store.me();
+    if (!post || !me) return;
+    const key = "h:" + post.dataset.id;
+    if (heartVal(key, me) < 5) silently(() => Store.setPair(key, me, 5));
+    const row = post.querySelector(`.hearts[data-who="${me}"]`);
+    if (row) paintHearts(row, 5);
+    const pop = post.querySelector(".ig-pop");
+    if (pop) { pop.classList.remove("on"); void pop.offsetWidth; pop.classList.add("on"); burstAt(pop, 8, "heart"); }
+  }
+  let igTap = null;
+  function igMediaTap(target, open) {
+    const now = Date.now();
+    if (igTap && igTap.el === target && now - igTap.t < 320) { clearTimeout(igTap.tm); igTap = null; igLike(target.closest(".ig")); return; }
+    if (igTap) clearTimeout(igTap.tm);
+    igTap = { el: target, t: now, tm: setTimeout(() => { igTap = null; if (open) open(); }, 320) };
+  }
+  // 피드와 넘겨 보기 화면에서 같이 쓰는 누르기
+  function igClick(ev) {
+    const t = ev.target;
+    const tile = t.closest("[data-open]");
+    if (tile) { openIgView(tile.dataset.open); return true; }
+    const post = t.closest(".ig");
+    if (!post) return false;
+    if (t.closest("[data-edit]")) { const entry = Store.get("entries", post.dataset.id); if (entry) openRecord(entry); return true; }
+    const tag = t.closest(".tag");
+    if (tag) {
+      if (!$("igView").hidden) closeModal($("igView"));
+      setFilter({ cat: "all", q: tag.dataset.tag });
+      toast(`#${tag.dataset.tag} 기록만 보는 중`);
+      return true;
+    }
+    if (t.closest("[data-more]")) { const m = post.querySelector(".ig-memo"); if (m) m.classList.remove("clamp"); t.closest("[data-more]").remove(); return true; }
+    if (t.closest(".ig-text")) { igMediaTap(t.closest(".ig-text"), null); return true; }
+    return false;
   }
   // 카드 속 내용은 펼칠 때 만들어요. (기록이 많아도 목록이 가볍게 떠요)
   function entryDetail(e) {
@@ -944,28 +1038,16 @@
     if (state.q.trim()) parts.push(`"${state.q.trim()}"`);
     $("activeFilterText").textContent = parts.join(" · ");
     $("activeFilter").hidden = parts.length === 0;
-    const list = filteredEntries();
+    const list = logList();
+    $("logModes").querySelectorAll("[data-lmode]").forEach((btn) => { const on = btn.dataset.lmode === state.lmode; btn.classList.toggle("on", on); btn.setAttribute("aria-selected", String(on)); });
+    $("empty").textContent = state.lmode === "video" ? "아직 동영상이 있는 기록이 없어요" : "아직 기록이 없어요";
     $("empty").hidden = list.length > 0;
-    let html = "";
-    if (state.sort === "rating") {
-      html = `<div class="month-items"><div class="fold-in">${list.map(cardHtml).join("")}</div></div>`;
-    } else {
-      const groups = [];
-      list.forEach((e) => {
-        const d = parseDate(e.date);
-        const key = d ? `${d.getFullYear()}.${pad(d.getMonth() + 1)}` : "날짜 없음";
-        if (!groups.length || groups[groups.length - 1].key !== key) groups.push({ key, items: [] });
-        groups[groups.length - 1].items.push(e);
-      });
-      html = groups.map((g) => {
-        const folded = state.folded.has(g.key);
-        return `<div class="month${folded ? " folded" : ""}" data-month="${esc(g.key)}">
-          <button class="month-label" aria-expanded="${!folded}"><span>${esc(g.key)}<i>${g.items.length}</i></span></button>
-          <div class="month-items fold${folded ? "" : " is-open"}"><div class="fold-in">${g.items.map(cardHtml).join("")}</div></div>
-        </div>`;
-      }).join("");
-    }
-    $("timeline").innerHTML = html;
+    const tl = $("timeline");
+    tl.className = "timeline lm-" + state.lmode;
+    const html = state.lmode === "feed" ? list.map(igPostHtml).join("") : `<div class="ig-grid">${list.map(tileHtml).join("")}</div>`;
+    if (tl.dataset.mode !== state.lmode) { tl.innerHTML = html; tl.dataset.mode = state.lmode; }
+    else if (window.MORPH) MORPH(tl, html); else tl.innerHTML = html;
+    renderIgView();
   }
 
   // 기록, 할 거 카드를 펼치고 접어요. (한 번에 하나만)
@@ -1202,8 +1284,8 @@
     state.openCard = rec.id;
     if (state.view !== "log") go("log");
     else renderLog();
-    const card = document.querySelector(".view.is-active .card.open");
-    if (card) burstAt(card.querySelector(".cat-ico"), 8);
+    const tile = document.querySelector(`#timeline [data-id="${CSS.escape(rec.id)}"]`);
+    if (tile && $("igView").hidden) { tile.scrollIntoView({ block: "nearest" }); burstAt(tile, 8); }
     toast(id ? "고쳤어요" : "기록을 남겼어요");
     renderScenePlant();
   }
@@ -1293,7 +1375,8 @@
       const img = t.closest(".gallery-track img");
       if (img && !t.closest(".lightbox")) {
         const box = img.closest(".gallery");
-        try { openLightbox(JSON.parse(box.dataset.photos), Number(img.dataset.i) || 0); } catch (e) { /* 사진 목록이 깨졌으면 그냥 둬요 */ }
+        const open = () => { try { openLightbox(JSON.parse(box.dataset.photos), Number(img.dataset.i) || 0); } catch (e) { /* 사진 목록이 깨졌으면 그냥 둬요 */ } };
+        if (img.closest(".ig-media")) igMediaTap(img, open); else open();
         return;
       }
       const close = t.closest("[data-close]");
@@ -1391,32 +1474,15 @@
     $("search").addEventListener("input", (ev) => setFilter({ q: ev.target.value }));
     $("sort").addEventListener("change", (ev) => setFilter({ sort: ev.target.value }));
     $("btnClearFilter").addEventListener("click", () => setFilter({ q: "" }));
-    $("timeline").addEventListener("click", (ev) => {
-      const month = ev.target.closest(".month-label");
-      if (month) {
-        const key = month.parentNode.dataset.month;
-        const fold = !state.folded.has(key);
-        if (fold) state.folded.add(key);
-        else state.folded.delete(key);
-        month.parentNode.classList.toggle("folded", fold);
-        month.setAttribute("aria-expanded", String(!fold));
-        setOpen(month.parentNode.querySelector(".month-items"), !fold);
-        return;
-      }
-      const card = ev.target.closest(".card");
-      if (!card) return;
-      if (ev.target.closest("[data-edit]")) {
-        const entry = Store.get("entries", card.dataset.id);
-        if (entry) openRecord(entry);
-        return;
-      }
-      const tag = ev.target.closest(".tag");
-      if (tag) {
-        setFilter({ cat: "all", q: tag.dataset.tag });
-        toast(`#${tag.dataset.tag} 기록만 보는 중`);
-        return;
-      }
-      if (ev.target.closest(".card-head")) setOpenCard(state.openCard === card.dataset.id ? null : card.dataset.id);
+    $("timeline").addEventListener("click", (ev) => { igClick(ev); });
+    $("igViewList").addEventListener("click", (ev) => { igClick(ev); });
+    $("logModes").querySelectorAll("[data-lmode]").forEach((b) => { b.innerHTML = IGI[b.dataset.lmode]; });
+    $("logModes").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-lmode]");
+      if (!b || b.dataset.lmode === state.lmode) return;
+      state.lmode = b.dataset.lmode;
+      try { localStorage.setItem("hsd.lmode", state.lmode); } catch (e) { /* 그냥 둬요 */ }
+      renderLog();
     });
 
     // 할 거

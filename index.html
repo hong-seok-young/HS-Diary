@@ -148,6 +148,11 @@
         <span id="activeFilterText"></span>
         <button class="link" id="btnClearFilter">지우기</button>
       </div>
+      <div class="ig-tabs" id="logModes" role="tablist">
+        <button type="button" data-lmode="grid" role="tab" aria-label="모아 보기"></button>
+        <button type="button" data-lmode="video" role="tab" aria-label="동영상만"></button>
+        <button type="button" data-lmode="feed" role="tab" aria-label="피드로 보기"></button>
+      </div>
       <section class="timeline" id="timeline"></section>
       <p class="empty" id="empty" hidden>아직 기록이 없어요</p>
     </main>
@@ -289,6 +294,14 @@
   </div>
 
   <!-- 처음 한 번: 누구 폰인지 고르기 (한 번 고르면 바꿀 수 없어요) -->
+  <!-- 기록 넘겨 보기 (격자에서 누르면) -->
+  <div class="modal ig-view" id="igView" hidden>
+    <div class="ig-view-in">
+      <header class="ig-view-head"><b id="igViewTitle">기록</b></header>
+      <div class="ig-view-list" id="igViewList"></div>
+    </div>
+  </div>
+
   <div class="modal hello" id="hello" hidden>
     <div class="modal-card box hello-card">
       <div class="hello-step" id="helloWho">

@@ -2005,3 +2005,79 @@ body.trip-on .back-btn i::after { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .crab.held img, .crab-bub, .crab-sand { animation: none; } }
 .crab.say-l .pal-say { translate: -88% 0; }
 .crab.say-r .pal-say { translate: -12% 0; }
+
+/* ---------- 기록: 인스타처럼 ---------- */
+.ig-tabs { display: flex; margin: 6px 0 0; border-bottom: 2px solid var(--line); }
+.ig-tabs button { flex: 1 1 0; height: 46px; border: 0; background: none; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; position: relative; }
+.ig-tabs button.on { color: var(--ink); }
+.ig-tabs button.on::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -2px; height: 3px; background: var(--ink); }
+.ig-tabs button:active { transform: scale(.92); }
+.timeline.lm-grid, .timeline.lm-video, .timeline.lm-feed { margin-top: 2px; }
+.timeline.lm-grid::before, .timeline.lm-video::before, .timeline.lm-feed::before { display: none; }
+.ig-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
+  margin-left: calc(-1 * (var(--gap) + var(--sa-l))); margin-right: calc(-1 * (var(--gap) + var(--sa-r)));
+}
+.ig-tile {
+  position: relative; display: block; aspect-ratio: 3 / 4; padding: 0; border: 0; overflow: hidden;
+  background: #2a1f18; color: #fff; animation: fade .3s ease both;
+}
+.ig-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s var(--ease); }
+.ig-tile img.broken { opacity: .25; }
+.ig-tile:active img { transform: scale(.96); }
+.ig-tile.text { background: var(--sky); color: var(--ink); }
+.ig-tile.text.cat-travel { background: var(--mint); }
+.ig-tile.text.cat-food { background: var(--peach); }
+.ig-tile.text.cat-cafe { background: var(--latte); }
+.ig-tile.text.cat-anniv { background: var(--butter); }
+.ig-tile.text.cat-etc { background: var(--sand); }
+.ig-noimg { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); line-height: 0; opacity: .8; }
+.ig-badge { position: absolute; top: 6px; right: 6px; line-height: 0; color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
+.ig-label {
+  position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); max-width: 88%; width: max-content;
+  padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .82); color: #fff;
+  font-size: 13px; line-height: 18px; text-align: center; word-break: keep-all; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ig-tile.text .ig-label { bottom: 22%; }
+
+/* 게시물 */
+.ig { background: var(--panel); margin: 0 calc(-1 * (var(--gap) + var(--sa-r))) 14px calc(-1 * (var(--gap) + var(--sa-l))); padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+.ig-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.ig-ava { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--orange); }
+.ig-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 18px; }
+.ig-who b { font-weight: normal; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-who span, .ig-place { font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.ig-place { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); }
+.ig-place .px { color: var(--orange); }
+.ig-edit { flex: 0 0 auto; min-height: 32px; }
+.ig-media { position: relative; touch-action: manipulation; }
+.ig .gallery { margin: 0; box-shadow: none; background: #2a1f18; }
+.ig .gallery-track img, .ig .gallery-track .gv { aspect-ratio: 1 / 1; cursor: pointer; }
+.ig-text { aspect-ratio: 2 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: var(--sky); color: var(--ink); text-align: center; touch-action: manipulation; }
+.ig-text b { font-weight: normal; font-size: 20px; line-height: 26px; }
+.ig-text.cat-travel { background: var(--mint); }
+.ig-text.cat-food { background: var(--peach); }
+.ig-text.cat-cafe { background: var(--latte); }
+.ig-text.cat-anniv { background: var(--butter); }
+.ig-text.cat-etc { background: var(--sand); }
+.ig-pop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0); line-height: 0; pointer-events: none; opacity: 0; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.ig-pop.on { animation: igpop .9s var(--ease) both; }
+@keyframes igpop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 30% { transform: translate(-50%, -50%) scale(.95); } 45% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1) translateY(-14px); } }
+.ig .hearts-box { padding: 6px 12px 0; margin-top: 0; }
+.ig-memo { padding: 4px 12px 0; white-space: pre-wrap; }
+.ig-memo b { font-weight: normal; color: var(--ink-soft); margin-right: 4px; }
+.ig-memo.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ig .more { min-height: 28px; padding: 0 12px; color: var(--ink-soft); }
+.ig .tags { padding: 0 12px; margin-top: 0; }
+.ig .fb { padding: 0 10px; }
+.ig-date { display: block; padding: 4px 12px 0; font-size: 12px; color: var(--ink-soft); }
+
+/* 넘겨 보기 화면: 화면 가득 */
+.modal.ig-view { z-index: 49; padding: 0; background: var(--bg); align-items: stretch; justify-content: stretch; }
+.ig-view-in { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-width: 900px; margin: 0 auto; width: 100%; animation: pop .3s var(--ease) both; }
+.ig-view-head { flex: 0 0 auto; display: flex; align-items: center; min-height: calc(64px + var(--sa-t)); padding: calc(10px + var(--sa-t)) 16px 10px 70px; border-bottom: 2px solid var(--line); }
+.ig-view-head b { font-weight: normal; font-size: 22px; }
+.ig-view-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; position: relative; padding: 0 0 calc(40px + var(--sa-b)); }
+.ig-view-list .ig { margin-left: 0; margin-right: 0; }
+.modal.ig-view.closing .ig-view-in { transform: translateY(10px); transition: transform .16s ease; animation: none; }
