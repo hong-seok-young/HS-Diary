@@ -327,39 +327,125 @@
   // 사진은 원본(.orig)을 먼저 찾고, 없으면(예전에 올린 사진) 앱에 올라간 크기로 저장해요. 동영상은 그대로가 원본이에요.
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const EXT = { "image/jpeg": "jpg", "image/heic": "heic", "image/heif": "heif", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
-  let saving = false, shareFile = null;
-  async function saveOriginal(name) {
-    if (!name || saving) return;
-    saving = true;
+  let saving = false, shareFiles = null;
+  // 원본 하나 받아 오기 → { file, orig }
+  async function fetchOriginal(name) {
     const isV = Store.isVideo(name);
-    const cands = isV ? [Store.videoUrl(Store.origOf(name)), Store.videoUrl(name)] : [Store.videoUrl(Store.origOf(name)), Store.photoUrl(name)];
-    toast(isV ? "동영상 받는 중" : "원본 받는 중");
+    const cands = [Store.videoUrl(Store.origOf(name)), isV ? Store.videoUrl(name) : Store.photoUrl(name)];
     let blob = null, orig = false;
-    try {
-      for (let k = 0; k < cands.length && !blob; k++) {
-        try { const r = await fetch(cands[k]); if (r.ok) { blob = await r.blob(); orig = k === 0; } } catch (e) { /* 다음 후보 */ }
-      }
-    } finally { saving = false; }
-    if (!blob) { toast("못 받았어요. 인터넷을 확인해 줘요"); return; }
+    for (let k = 0; k < cands.length && !blob; k++) {
+      try { const r = await fetch(cands[k]); if (r.ok) { blob = await r.blob(); orig = k === 0; } } catch (e) { /* 다음 후보 */ }
+    }
+    if (!blob) return null;
     const type = blob.type || (isV ? "video/mp4" : "image/jpeg");
     const fname = `hs-${name.replace(/\.\w+$/, "").replace(/_\d+x\d+$/, "")}.${EXT[type] || (isV ? "mp4" : "jpg")}`;
-    const file = new File([blob], fname, { type });
-    const note = orig ? "" : isV ? " (따로 채운 원본이 없어서 올라간 파일 그대로예요)" : " (원본이 없어서 앱에 올라간 크기예요. '원본' 단추로 채울 수 있어요)";
-    // 아이폰: 공유 창에서 "이미지 저장"/"비디오 저장"을 누르면 사진 앱에 들어가요
-    if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) {
+    return { file: new File([blob], fname, { type }), orig, isV };
+  }
+  function downloadFile(file) {
+    const u = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 120000);
+  }
+  // 아이폰: 공유 창에서 "이미지 저장"/"비디오 저장"(여러 개면 "N개 항목 저장")을 누르면 사진 앱에 들어가요
+  async function deliver(files, note, doneMsg) {
+    if (isIOS && navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); return; } catch (e) {
         if (e && e.name === "AbortError") return;
-        shareFile = file; // 기다리는 사이 누르기 허락이 끝났으면, 한 번 더 누르게 해요
+        shareFiles = files; // 받는 사이 누르기 허락이 끝났으면, 한 번 더 누르게 해요
         $("saveBar").hidden = false;
         $("saveBarText").textContent = "준비됐어요" + note;
         return;
       }
     }
-    const u = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 60000);
-    toast((orig ? "원본을 저장했어요" : "저장했어요") + note);
+    for (let i = 0; i < files.length; i++) { if (i) await new Promise((r) => setTimeout(r, 450)); downloadFile(files[i]); }
+    toast(doneMsg + note);
+  }
+  async function saveOriginal(name) {
+    if (!name || saving) return;
+    saving = true;
+    toast(Store.isVideo(name) ? "동영상 받는 중" : "원본 받는 중");
+    let got = null;
+    try { got = await fetchOriginal(name); } finally { saving = false; }
+    if (!got) { toast("못 받았어요. 인터넷을 확인해 줘요"); return; }
+    const note = got.orig ? "" : got.isV ? " (따로 채운 원본이 없어서 올라간 파일 그대로예요)" : " (원본이 없어서 앱에 올라간 크기예요. '원본' 단추로 채울 수 있어요)";
+    await deliver([got.file], note, got.orig ? "원본을 저장했어요" : "저장했어요");
+  }
+  // 여러 개: 낱개(each) 또는 묶음 zip(zip)
+  async function saveMany(names, mode) {
+    if (!names.length || saving) return;
+    saving = true;
+    const got = [];
+    try {
+      for (let i = 0; i < names.length; i++) {
+        toast(`받는 중 ${i + 1}/${names.length}`);
+        const g = await fetchOriginal(names[i]);
+        if (g) got.push(g);
+      }
+    } finally { saving = false; }
+    if (!got.length) { toast("못 받았어요. 인터넷을 확인해 줘요"); return; }
+    const miss = names.length - got.length;
+    const notOrig = got.filter((g) => !g.orig && !g.isV).length;
+    const note = (miss ? ` (${miss}개는 못 받았어요)` : "") + (notOrig ? ` (사진 ${notOrig}장은 원본이 없어서 앱에 올라간 크기예요)` : "");
+    if (mode === "zip") {
+      toast("묶는 중");
+      const used = {};
+      const zip = await makeZip(got.map((g) => { let n = g.file.name; if (used[n]) n = n.replace(/(\.\w+)$/, `-${used[n]}$1`); used[g.file.name] = (used[g.file.name] || 0) + 1; return { name: n, blob: g.file }; }));
+      const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+      const file = new File([zip], `hs-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${got.length}.zip`, { type: "application/zip" });
+      await deliver([file], note, `${got.length}개를 묶어서 저장했어요`);
+    } else {
+      await deliver(got.map((g) => g.file), note, `${got.length}개를 저장했어요`);
+    }
+  }
+  // 압축 없이 묶는 zip (사진·동영상은 이미 압축돼 있어서 그대로 담아요)
+  let crcTable = null;
+  function crc32(u8, c) {
+    if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let x = n; for (let k = 0; k < 8; k++) x = x & 1 ? 0xedb88320 ^ (x >>> 1) : x >>> 1; crcTable[n] = x >>> 0; } }
+    c = ~c >>> 0;
+    for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 255] ^ (c >>> 8);
+    return ~c >>> 0;
+  }
+  async function makeZip(items) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    const d = new Date();
+    const dtime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const ddate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let off = 0;
+    for (const it of items) {
+      const name = enc.encode(it.name), size = it.blob.size;
+      let crc = 0;
+      const CH = 8 * 1024 * 1024; // 큰 동영상도 조금씩 읽어요
+      for (let p = 0; p < size; p += CH) crc = crc32(new Uint8Array(await it.blob.slice(p, p + CH).arrayBuffer()), crc);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, dtime, true); h.setUint16(12, ddate, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h, name, it.blob);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, dtime, true); c.setUint16(14, ddate, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(c, name);
+      off += 30 + name.length + size;
+    }
+    const csize = central.reduce((m, x) => m + x.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, items.length, true); e.setUint16(10, items.length, true);
+    e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, e], { type: "application/zip" });
+  }
+  // 저장 단추: 하나면 바로, 여러 개면 고르게
+  let dlNames = [], dlCur = "";
+  function openSave(names, cur) {
+    names = (names || []).filter(Boolean);
+    if (!names.length) return;
+    if (names.length === 1) { saveOriginal(names[0]); return; }
+    dlNames = names; dlCur = cur || names[0];
+    const nv = names.filter((n) => Store.isVideo(n)).length, np = names.length - nv;
+    $("dlInfo").textContent = `이 게시물에 ${[np ? `사진 ${np}장` : "", nv ? `동영상 ${nv}개` : ""].filter(Boolean).join(" · ")}`;
+    $("dlZipNote").textContent = isIOS ? "아이폰은 묶음(zip)이 사진 앱이 아니라 '파일' 앱에 들어가요" : "";
+    openModal($("dlModal"));
   }
   // ---------- 원본 채우기: 앨범에서 고르면 그림을 비교해서 맞는 기록에 원본을 붙여요 ----------
   let origMedia = null, origTargets = {}, origResults = [], origBusy = false;
@@ -516,7 +602,6 @@
     const many = photos.length > 1;
     return `<div class="gallery" data-photos="${esc(JSON.stringify(photos))}">
       <div class="gallery-track">${imgs}</div>
-      <button type="button" class="g-save" data-gsave aria-label="원본 저장"><svg viewBox="0 0 12 12" width="14" height="14" shape-rendering="crispEdges" fill="currentColor"><path d="M5 0h2v6h2v1H8v1H7v1H5V8H4V7H3V6h2zM0 9h2v1h8V9h2v3H0z"/></svg>원본</button>
       ${many ? `<span class="gallery-count">1/${photos.length}</span><div class="gallery-dots">${photos.map((_, i) => `<i${i ? "" : ' class="on"'}></i>`).join("")}</div>` : ""}
     </div>`;
   }
@@ -1150,7 +1235,7 @@
         <div class="hearts-box">${heartsBlock("h:" + e.id)}</div>
         ${memo ? `<p class="ig-memo${long ? " clamp" : ""}"><b>${esc(CATS[cat])}</b> ${esc(memo)}</p>${long ? '<button type="button" class="link more" data-more>더 보기</button>' : ""}` : ""}
         ${(e.tags || []).length ? `<div class="tags">${e.tags.map((t) => `<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
-        ${feedbackHtml(e.id)}
+        ${feedbackHtml(e.id, ph)}
         <time class="ig-date">${esc(relDay(e.date))}</time>
       </article>`;
   }
@@ -1275,7 +1360,7 @@
           ${galleryHtml(e.photos, e.title)}
           ${e.memo ? `<p class="card-memo">${esc(e.memo)}</p>` : ""}
           ${(e.tags || []).length ? `<div class="tags">${e.tags.map((t) => `<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
-          ${feedbackHtml(e.id)}
+          ${feedbackHtml(e.id, e.photos)}
           <div class="card-actions"><button class="btn small" data-edit>수정</button></div>
         </div>`;
   }
@@ -1378,7 +1463,17 @@
   }
   // 일기마다 반응(가진 기분 얼굴 하나)과 댓글을 남겨요. 사람마다 따로 저장돼서 둘이 동시에 남겨도 안 겹쳐요.
   let reactOpen = "";
-  const reactOf = (id, w) => Number(Store.pair("dr:" + id, w)) || 0;
+  // 반응: 한 사람이 이모지를 여러 개 남길 수 있어요. 예전 반응(기분 얼굴 번호)도 그대로 보여요.
+  const EMOJI = ["❤️", "🥰", "😍", "😘", "🥹", "😂", "🤣", "😊", "😆", "😮", "😢", "😭", "🥺", "😡", "👍", "👏", "🙌", "🔥", "✨", "🎉", "💯", "🤤", "😋", "🍀", "💕", "💋", "🫶", "🤗", "😴", "🤔"];
+  const REACT_MAX = 12;
+  function reactsOf(id, w) {
+    const v = Store.pair("dr:" + id, w);
+    if (Array.isArray(v)) return v.filter((x) => (typeof x === "string" && x) || (typeof x === "number" && x > 0));
+    return Number(v) > 0 ? [Number(v)] : [];
+  }
+  function reactItem(x) { return typeof x === "number" ? (window.Moods ? Moods.html(x, false) : "") : `<span class="emo">${esc(x)}</span>`; }
+  const ICON_REACT = '<svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h5v1H2zM1 1h1v1H1zM7 1h1v1H7zM0 2h1v5H0zM8 2h1v1H8zM2 3h1v2H2zM5 3h1v2H5zM1 7h1v1H1zM2 8h4v1H2zM6 7h1v1H6zM2 6h1v1H2zM5 6h1v1H5zM3 7h2v1H3zM9 6h1v2h2v1h-2v2H9V9H7V8h2z"/></svg>';
+  const ICON_SAVE = '<svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" fill="currentColor"><path d="M5 0h2v6h2v1H8v1H7v1H5V8H4V7H3V6h2zM0 9h2v1h8V9h2v3H0z"/></svg>';
   function commentsOf(id) {
     const out = [];
     ["him", "her"].forEach((w) => { const v = Store.pair("dc:" + id, w); if (Array.isArray(v)) v.forEach((c) => { if (c && !c.d) out.push({ w, i: c.i, t: c.t, x: c.x }); }); });
@@ -1386,23 +1481,28 @@
   }
   function stamp(t) { const d = new Date(t), p2 = (n) => String(n).padStart(2, "0"); return `${d.getMonth() + 1}.${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; }
   // 반응과 댓글 칸 (일기와 기록이 같이 써요). 위쪽(fb-view)만 다시 그려서, 쓰던 댓글은 지워지지 않아요.
-  function fbView(id) {
+  function fbView(id, ph) {
     const me = Store.me();
-    const mine = me ? reactOf(id, me) : 0;
-    const faces = ["him", "her"].map((w) => { const r = reactOf(id, w); return r && window.Moods ? `<span class="pr ${w}">${Moods.html(r, false)}<i>${esc(WHO[w])}</i></span>` : ""; }).join("");
+    const mine = me ? reactsOf(id, me) : [];
+    const chips = ["him", "her"].map((w) => reactsOf(id, w).map((x) => `<span class="pr ${w}">${reactItem(x)}</span>`).join("")).join("");
     const own = window.Deco ? Deco.ownedMoods() : [];
     const pick = reactOpen === id
-      ? `<div class="react-pick">${own.length ? own.slice().reverse().map((n) => `<button type="button" class="react-btn${mine === n ? " active" : ""}" data-react="${n}" aria-label="${esc(Moods.name(n))}">${Moods.html(n, false)}</button>`).join("") + (mine ? '<button type="button" class="link" data-react="0">지우기</button>' : "") : '<p class="react-none">아직 기분 얼굴이 없어요. 선물로 받으면 여기서 고를 수 있어요.</p>'}</div>`
+      ? `<div class="react-pick">${EMOJI.map((e) => `<button type="button" class="react-btn${mine.includes(e) ? " active" : ""}" data-react="${esc(e)}" aria-label="${esc(e)}"><span class="emo">${esc(e)}</span></button>`).join("")}` +
+        (own.length ? `<i class="react-sep"></i>` + own.slice().reverse().map((n) => `<button type="button" class="react-btn${mine.includes(n) ? " active" : ""}" data-react-m="${n}" aria-label="${esc(Moods.name(n))}">${Moods.html(n, false)}</button>`).join("") : "") + `</div>`
       : "";
     const cs = commentsOf(id);
-    return `<div class="post-react">${faces}${me ? `<button type="button" class="link" data-react-open>${reactOpen === id ? "닫기" : mine ? "반응 바꾸기" : "반응 남기기"}</button>` : ""}</div>${pick}` +
+    const btns = (me ? `<button type="button" class="fb-ico${reactOpen === id ? " on" : ""}" data-react-open aria-label="반응">${ICON_REACT}</button>` : "") +
+      ((ph || []).length ? `<button type="button" class="fb-ico" data-fsave aria-label="원본 저장">${ICON_SAVE}</button>` : "");
+    return `<div class="post-react"><div class="pr-list">${chips}</div>${btns}</div>${pick}` +
       (cs.length ? `<div class="post-cmts">${cs.map((c) => `<div class="cmt ${c.w}"><b>${esc(WHO[c.w])}</b><p>${esc(c.x)}</p><small>${stamp(c.t)}</small>${c.w === me ? `<button type="button" class="cmt-del" data-cdel="${esc(c.i)}" aria-label="댓글 지우기">×</button>` : ""}</div>`).join("")}</div>` : "");
   }
-  function feedbackHtml(id) {
-    return `<div class="fb" data-fb="${esc(id)}"><div class="fb-view">${fbView(id)}</div>${Store.me() ? `<form class="cmt-form" data-cform><input type="text" maxlength="200" placeholder="댓글 쓰기" autocomplete="off" aria-label="댓글"><button class="btn small" type="submit">남기기</button></form>` : ""}</div>`;
+  function feedbackHtml(id, ph) {
+    ph = (ph || []).filter(Boolean);
+    return `<div class="fb" data-fb="${esc(id)}"${ph.length ? ` data-ph="${esc(JSON.stringify(ph))}"` : ""}><div class="fb-view">${fbView(id, ph)}</div>${Store.me() ? `<form class="cmt-form" data-cform><input type="text" maxlength="200" placeholder="댓글 쓰기" autocomplete="off" aria-label="댓글"><button class="btn small" type="submit">남기기</button></form>` : ""}</div>`;
   }
+  const phOf = (el) => { try { return JSON.parse(el.dataset.ph || "[]"); } catch (e) { return []; } };
   function refreshFb(id) {
-    document.querySelectorAll(".fb").forEach((el) => { if (el.dataset.fb === id || !id) { const v = el.querySelector(".fb-view"); if (v) v.innerHTML = fbView(el.dataset.fb); } });
+    document.querySelectorAll(".fb").forEach((el) => { if (el.dataset.fb === id || !id) { const v = el.querySelector(".fb-view"); if (v) v.innerHTML = fbView(el.dataset.fb, phOf(el)); } });
   }
   function postHtml(p, i) {
     const who = p.author === "her" ? "her" : "him";
@@ -1416,7 +1516,7 @@
         </header>
         ${galleryHtml(p.photos, "일기 사진")}
         ${p.text ? `<p class="post-text${long ? " clamp" : ""}">${esc(p.text)}</p>${long ? '<button class="link more" data-more>더 보기</button>' : ""}` : ""}
-        ${feedbackHtml(p.id)}
+        ${feedbackHtml(p.id, p.photos)}
       </article>`;
   }
   // 상대가 남긴 댓글과 반응 중 아직 못 본 것 (일기 것, 기록 것 따로)
@@ -1627,12 +1727,6 @@
       if (!t.closest) return;
       const heart = t.closest(".heart");
       if (heart) { onHeartTap(heart); return; }
-      const gs = t.closest("[data-gsave]");
-      if (gs) {
-        const box = gs.closest(".gallery");
-        try { saveOriginal(currentOf(box.querySelector(".gallery-track"), JSON.parse(box.dataset.photos))); } catch (e) { /* 그냥 둬요 */ }
-        return;
-      }
       const img = t.closest(".gallery-track img");
       if (img && !t.closest(".lightbox")) {
         const box = img.closest(".gallery");
@@ -1674,10 +1768,17 @@
     $("lightboxClose").addEventListener("click", closeLightbox);
     $("lightboxSave").addEventListener("click", () => saveOriginal(currentOf($("lightboxTrack"), lbPhotos)));
     $("saveBarGo").addEventListener("click", () => {
-      const f = shareFile; shareFile = null; $("saveBar").hidden = true;
-      if (f && navigator.share) navigator.share({ files: [f] }).catch(() => {});
+      const f = shareFiles; shareFiles = null; $("saveBar").hidden = true;
+      if (f && navigator.share) navigator.share({ files: f }).catch(() => {});
     });
-    $("saveBarNo").addEventListener("click", () => { shareFile = null; $("saveBar").hidden = true; });
+    $("dlModal").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-dl]");
+      if (!b) return;
+      const mode = b.dataset.dl, names = dlNames.slice(), cur = dlCur;
+      closeModal($("dlModal"));
+      if (mode === "one") saveOriginal(cur); else saveMany(names, mode);
+    });
+    $("saveBarNo").addEventListener("click", () => { shareFiles = null; $("saveBar").hidden = true; });
     $("lightbox").addEventListener("click", (ev) => {
       if (ev.target === $("lightbox")) closeLightbox();
     });
@@ -1864,13 +1965,24 @@
       const me = Store.me(), id = fb.dataset.fb;
       if (!me) return;
       if (ev.target.closest("[data-react-open]")) { reactOpen = reactOpen === id ? "" : id; refreshFb(""); return; }
-      const rb = ev.target.closest("[data-react]");
+      const sv = ev.target.closest("[data-fsave]");
+      if (sv) {
+        const ph = phOf(fb);
+        const host = fb.closest("article, .card-detail, .post") || fb.parentNode;
+        const tr = host && host.querySelector(".gallery-track");
+        openSave(ph, tr ? currentOf(tr, ph) : ph[0]);
+        return;
+      }
+      const rb = ev.target.closest("[data-react], [data-react-m]");
       if (rb) {
-        const n = Number(rb.dataset.react) || 0;
-        silently(() => Store.setPair("dr:" + id, me, n));
-        reactOpen = "";
+        const x = rb.dataset.react != null ? rb.dataset.react : Number(rb.dataset.reactM);
+        const cur = reactsOf(id, me);
+        const had = cur.includes(x);
+        let next = had ? cur.filter((y) => y !== x) : cur.concat([x]);
+        if (next.length > REACT_MAX) next = next.slice(next.length - REACT_MAX);
+        silently(() => Store.setPair("dr:" + id, me, next.length ? next : 0));
         refreshFb(id);
-        if (n) { const el = fb.querySelector(`.pr.${me}`); if (el) { play(el, "boing"); burstAt(el, 6, "heart"); } }
+        if (!had) { const els = fb.querySelectorAll(`.pr.${me}`); const el = els[els.length - 1]; if (el) { play(el, "boing"); burstAt(el, 6, "heart"); } }
         return;
       }
       const del = ev.target.closest("[data-cdel]");

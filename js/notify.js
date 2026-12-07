@@ -40,7 +40,7 @@
     St.pairKeys("q:").forEach((k) => { if (St.pair(k, who) && pt(k) > since) out.push({ t: pt(k), k: "q", title: `${S} 오늘의 질문에 답했어요`, body: "나도 답하면 볼 수 있어요", tag: "q", url: "mail" }); });
     St.pairKeys("p:").forEach((k) => { const v = Number(St.pair(k, who)) || 0; if (v && pt(k) > since) out.push({ t: pt(k), k: "heart", title: `${S} 하트를 보냈어요`, body: `오늘 ${v}개째`, tag: "heart", url: "home" }); });
     const where = (id) => (St.get("entries", id) ? ["기록", "log"] : St.get("plans", id) ? ["할 거", "plans"] : ["일기", "diary"]);
-    St.pairKeys("dr:").forEach((k) => { if (St.pair(k, who) && pt(k) > since) { const w = where(k.slice(3)); out.push({ t: pt(k), k: "react", title: `${S} ${w[0]}에 반응을 남겼어요`, body: window.Moods ? Moods.name(St.pair(k, who)) : "", tag: "dr" + k, url: w[1] }); } });
+    St.pairKeys("dr:").forEach((k) => { if (St.pair(k, who) && pt(k) > since) { const w = where(k.slice(3)); out.push({ t: pt(k), k: "react", title: `${S} ${w[0]}에 반응을 남겼어요`, body: ((v) => Array.isArray(v) ? v.map((x) => typeof x === "string" ? x : window.Moods ? Moods.name(x) : "").filter(Boolean).join(" ") : window.Moods ? Moods.name(v) : "")(St.pair(k, who)), tag: "dr" + k, url: w[1] }); } });
     St.pairKeys("dc:").forEach((k) => { const v = St.pair(k, who); if (Array.isArray(v)) v.forEach((c) => { if (c && !c.d && c.t > since) { const w = where(k.slice(3)); out.push({ t: c.t, k: "cmt", title: `${S} ${w[0]}에 댓글을 달았어요`, body: cut(c.x, 80), tag: "dc" + c.i, url: w[1] }); } }); });
     out.sort((a, b) => a.t - b.t);
     return out;
