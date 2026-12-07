@@ -234,6 +234,7 @@
   const pendingVideos = new Map(); // 아직 다 안 올라간 동영상 (조각씩 따로 올려요)
   const isVideo = (name) => /\.(mp4|mov|webm|m4v|3gp)$/i.test(String(name || ""));
   const posterOf = (name) => String(name || "").replace(/\.\w+$/, ".jpg");
+  const origOf = (name) => String(name || "").replace(/\.jpg$/i, "") + ".orig"; // 사진 원본 이름
   const ready = openIdb().then(async (h) => {
     idb = h;
     (await idbAll()).forEach((rec) => {
@@ -308,7 +309,10 @@
       if (!token()) { wait = 8000; return; }
       for (const [name, blob] of Array.from(pendingVideos.entries())) {
         const n = Math.max(1, Math.ceil(blob.size / VCH));
-        const type = /^video\/[\w.+-]+$/.test(blob.type || "") && blob.type !== "video/quicktime" ? blob.type : "video/mp4";
+        const isOrig = /\.orig$/.test(name);
+        const type = isOrig
+          ? (/^image\/[\w.+-]+$/.test(blob.type || "") ? blob.type : /\.hei[cf]$/i.test(blob.name || "") ? "image/heic" : "image/jpeg")
+          : /^video\/[\w.+-]+$/.test(blob.type || "") && blob.type !== "video/quicktime" ? blob.type : "video/mp4";
         let idx = Number(ls("hsd.vdone." + name)) || 0;
         while (idx < n) {
           const part = blob.slice(idx * VCH, Math.min(blob.size, (idx + 1) * VCH));
@@ -547,9 +551,17 @@
     },
     // 사진
     // dims: {w, h} 를 주면 이름에 비율을 넣어요 (불러오기 전에도 자리를 맞게 잡으려고)
-    async addPhoto(blob, dims) {
+    // orig: 고른 파일 그대로(원본). 화면용 사진과 따로, 뒤에서 조각씩 올려요
+    async addPhoto(blob, dims, orig) {
       await ready;
       const name = uid("ph") + (dims && dims.w && dims.h ? `_${dims.w}x${dims.h}` : "") + ".jpg";
+      if (orig && orig.size && orig.size <= 200 * 1024 * 1024) {
+        const on = origOf(name);
+        pendingVideos.set(on, orig);
+        photoUrls.set(on, URL.createObjectURL(orig));
+        await idbPut({ name: on, blob: orig, video: true });
+        setTimeout(() => videoLoop(), 600);
+      }
       pendingPhotos.set(name, blob);
       photoUrls.set(name, URL.createObjectURL(blob));
       await idbPut({ name, blob });
@@ -568,6 +580,7 @@
     // 동영상: file 은 고른 파일 그대로, poster 는 첫 장면 그림(jpg, 없어도 돼요)
     isVideo,
     posterOf,
+    origOf,
     async addVideo(file, poster) {
       await ready;
       const base = uid("vd");

@@ -356,6 +356,12 @@
     <button class="lightbox-close" id="lightboxClose" aria-label="닫기"><span data-icon="close" data-scale="3"></span></button>
     <div class="gallery-track" id="lightboxTrack"></div>
     <span class="gallery-count" id="lightboxCount"></span>
+    <button type="button" class="btn small lightbox-save" id="lightboxSave">원본 저장</button>
+  </div>
+  <div class="save-bar" id="saveBar" hidden>
+    <span id="saveBarText">준비됐어요</span>
+    <button type="button" class="btn small primary" id="saveBarGo">사진 앱에 저장</button>
+    <button type="button" class="btn small" id="saveBarNo">닫기</button>
   </div>
 
   <input type="file" id="filePick" class="file-pick" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true">

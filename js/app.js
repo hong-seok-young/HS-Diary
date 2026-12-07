@@ -323,6 +323,48 @@
     const box = ev.target && ev.target.parentNode;
     if (box && box.classList) box.classList.remove("v-wait");
   }, true);
+  // ---------- 원본 저장 ----------
+  // 사진은 원본(.orig)을 먼저 찾고, 없으면(예전에 올린 사진) 앱에 올라간 크기로 저장해요. 동영상은 그대로가 원본이에요.
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const EXT = { "image/jpeg": "jpg", "image/heic": "heic", "image/heif": "heif", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+  let saving = false, shareFile = null;
+  async function saveOriginal(name) {
+    if (!name || saving) return;
+    saving = true;
+    const isV = Store.isVideo(name);
+    const cands = isV ? [Store.videoUrl(name)] : [Store.videoUrl(Store.origOf(name)), Store.photoUrl(name)];
+    toast(isV ? "동영상 받는 중" : "원본 받는 중");
+    let blob = null, orig = false;
+    try {
+      for (let k = 0; k < cands.length && !blob; k++) {
+        try { const r = await fetch(cands[k]); if (r.ok) { blob = await r.blob(); orig = isV || k === 0; } } catch (e) { /* 다음 후보 */ }
+      }
+    } finally { saving = false; }
+    if (!blob) { toast("못 받았어요. 인터넷을 확인해 줘요"); return; }
+    const type = blob.type || (isV ? "video/mp4" : "image/jpeg");
+    const fname = `hs-${name.replace(/\.\w+$/, "").replace(/_\d+x\d+$/, "")}.${EXT[type] || (isV ? "mp4" : "jpg")}`;
+    const file = new File([blob], fname, { type });
+    const note = orig ? "" : " (예전에 올린 사진이라 원본이 없어서 앱에 올라간 크기예요)";
+    // 아이폰: 공유 창에서 "이미지 저장"/"비디오 저장"을 누르면 사진 앱에 들어가요
+    if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) {
+        if (e && e.name === "AbortError") return;
+        shareFile = file; // 기다리는 사이 누르기 허락이 끝났으면, 한 번 더 누르게 해요
+        $("saveBar").hidden = false;
+        $("saveBarText").textContent = "준비됐어요" + note;
+        return;
+      }
+    }
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast((orig ? "원본을 저장했어요" : "저장했어요") + note);
+  }
+  function currentOf(track, photos) {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    return photos[Math.max(0, Math.min(photos.length - 1, i))];
+  }
   // 입력창 안의 사진 고르기 칸
   let picker = null; // { el, photos }
   function setPicker(el, photos) {
@@ -352,7 +394,7 @@
           picker.photos.push(await Store.addVideo(f, poster));
         } else {
           const blob = await shrink(f);
-          if (blob) picker.photos.push(await Store.addPhoto(blob, { w: blob.w, h: blob.h }));
+          if (blob) picker.photos.push(await Store.addPhoto(blob, { w: blob.w, h: blob.h }, f));
         }
       } catch (e) {
         toast(isV ? "못 읽는 동영상이 있어요" : "못 읽는 사진이 있어요");
@@ -371,6 +413,7 @@
     const many = photos.length > 1;
     return `<div class="gallery" data-photos="${esc(JSON.stringify(photos))}">
       <div class="gallery-track">${imgs}</div>
+      <button type="button" class="g-save" data-gsave aria-label="원본 저장"><svg viewBox="0 0 12 12" width="14" height="14" shape-rendering="crispEdges" fill="currentColor"><path d="M5 0h2v6h2v1H8v1H7v1H5V8H4V7H3V6h2zM0 9h2v1h8V9h2v3H0z"/></svg>원본</button>
       ${many ? `<span class="gallery-count">1/${photos.length}</span><div class="gallery-dots">${photos.map((_, i) => `<i${i ? "" : ' class="on"'}></i>`).join("")}</div>` : ""}
     </div>`;
   }
@@ -388,7 +431,9 @@
       fitGallery(track);
     });
   }
+  let lbPhotos = [];
   function openLightbox(photos, index) {
+    lbPhotos = photos.slice();
     const lb = $("lightbox");
     $("lightboxTrack").innerHTML = photos.map((name) => Store.isVideo(name) ? videoTag(name, "lb-v") : `<img src="${esc(Store.photoUrl(name))}" alt="">`).join("");
     $("lightboxCount").textContent = `${index + 1}/${photos.length}`;
@@ -1017,7 +1062,7 @@
     trashCache.forEach((a) => add(a.rec));
     const vids = mediaCache.videos || [];
     const posters = new Set(vids.map((n) => Store.posterOf(n)));
-    return vids.filter((n) => !used.has(n)).concat((mediaCache.photos || []).filter((n) => !used.has(n) && !posters.has(n)));
+    return vids.filter((n) => !used.has(n) && !/\.orig$/.test(n)).concat((mediaCache.photos || []).filter((n) => !used.has(n) && !posters.has(n)));
   }
   function trashItems() {
     if (!trashCache) return null;
@@ -1479,6 +1524,12 @@
       if (!t.closest) return;
       const heart = t.closest(".heart");
       if (heart) { onHeartTap(heart); return; }
+      const gs = t.closest("[data-gsave]");
+      if (gs) {
+        const box = gs.closest(".gallery");
+        try { saveOriginal(currentOf(box.querySelector(".gallery-track"), JSON.parse(box.dataset.photos))); } catch (e) { /* 그냥 둬요 */ }
+        return;
+      }
       const img = t.closest(".gallery-track img");
       if (img && !t.closest(".lightbox")) {
         const box = img.closest(".gallery");
@@ -1518,6 +1569,12 @@
       onFiles(files).then(() => { ev.target.value = ""; });
     });
     $("lightboxClose").addEventListener("click", closeLightbox);
+    $("lightboxSave").addEventListener("click", () => saveOriginal(currentOf($("lightboxTrack"), lbPhotos)));
+    $("saveBarGo").addEventListener("click", () => {
+      const f = shareFile; shareFile = null; $("saveBar").hidden = true;
+      if (f && navigator.share) navigator.share({ files: [f] }).catch(() => {});
+    });
+    $("saveBarNo").addEventListener("click", () => { shareFile = null; $("saveBar").hidden = true; });
     $("lightbox").addEventListener("click", (ev) => {
       if (ev.target === $("lightbox")) closeLightbox();
     });

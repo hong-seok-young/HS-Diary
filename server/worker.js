@@ -315,7 +315,9 @@ export class Couple extends DurableObject {
           const used = this.sql.exec(`SELECT COALESCE(SUM(size), 0) AS s FROM videos WHERE name != ?`, name).toArray()[0].s;
           if (used + size > 4.5e9) return json({ error: "full" }, 507);
         }
-        this.sql.exec(`INSERT INTO videos (name, type, size, n, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO NOTHING`, name, /^video\/[\w.+-]+$/.test(type) ? type : "video/mp4", size, n, Date.now());
+        // 사진 원본(…​.orig)도 같은 방식으로 조각 내서 담아요
+        const okType = /^(video|image)\/[\w.+-]+$/.test(type) ? type : /\.orig$/.test(name) ? "image/jpeg" : "video/mp4";
+        this.sql.exec(`INSERT INTO videos (name, type, size, n, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO NOTHING`, name, okType, size, n, Date.now());
         this.sql.exec(`INSERT INTO vparts (name, idx, data) VALUES (?, ?, ?) ON CONFLICT(name, idx) DO UPDATE SET data = excluded.data`, name, idx, buf);
         const have = this.sql.exec(`SELECT COUNT(*) AS c FROM vparts WHERE name = ?`, name).toArray()[0].c;
         return json({ ok: true, have, n });
@@ -326,6 +328,20 @@ export class Couple extends DurableObject {
         const have = this.sql.exec(`SELECT COUNT(*) AS c FROM vparts WHERE name = ?`, name).toArray()[0].c;
         if (have < v.n) return json({ error: "uploading", have, n: v.n }, 404);
         const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("Range") || "");
+        // Range 없이 달라고 하면(원본 저장) 처음부터 끝까지 조각씩 흘려보내요 (큰 파일도 메모리를 안 써요)
+        if (!m) {
+          const sql = this.sql;
+          let i = 0;
+          const body = new ReadableStream({
+            pull(ctrl) {
+              if (i >= v.n) { ctrl.close(); return; }
+              const r = sql.exec(`SELECT data FROM vparts WHERE name = ? AND idx = ?`, name, i).toArray()[0];
+              i++;
+              if (r) ctrl.enqueue(new Uint8Array(r.data));
+            },
+          });
+          return new Response(body, { status: 200, headers: Object.assign({ "Content-Type": v.type || "application/octet-stream", "Accept-Ranges": "bytes", "Content-Length": String(v.size), "Cache-Control": "private, max-age=31536000, immutable" }, CORS) });
+        }
         let start = 0, end = v.size - 1, partial = false;
         if (m) {
           partial = true;

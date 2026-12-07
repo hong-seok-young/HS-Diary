@@ -2103,3 +2103,11 @@ body.trip-on .back-btn i::after { background: #fff; }
 .tr-th.v::after { content: "▶"; position: absolute; right: 3px; top: 2px; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; }
 .tr-more { align-self: center; color: var(--ink-soft); font-size: 12px; }
 .tr-item .btn { align-self: flex-end; }
+
+/* 원본 저장 */
+.g-save { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; color: #fff; background: rgba(40, 30, 24, .62); font: inherit; font-size: 12px; line-height: 1; }
+.g-save:active { transform: scale(.94); }
+.lightbox-save { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(18px + var(--sa-b)); }
+.save-bar { position: fixed; z-index: 120; left: 12px; right: 12px; bottom: calc(96px + var(--sa-b)); display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: var(--panel); background: var(--ink); }
+.save-bar[hidden] { display: none; }
+.save-bar span { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; }
