@@ -2153,3 +2153,16 @@ html, body { max-width: 100%; overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .fb-ico { animation: none; } }
 .dl-info { margin: 0 0 10px; color: var(--ink-soft); }
 .dl-btns { display: flex; flex-direction: column; gap: 8px; }
+
+/* 안 본 것 뱃지 */
+.nb { display: inline-flex; align-items: center; flex: 0 0 auto; height: 18px; padding: 0 5px; margin-left: 6px; vertical-align: 2px; font-style: normal; font-weight: normal; font-size: 11px; line-height: 18px; letter-spacing: 0; color: #fff; background: #e05a88; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(91, 70, 56, .35); white-space: nowrap; animation: nbIn .35s var(--spring) both, nbPulse 2.4s ease-in-out .4s infinite; }
+.nb.nb-cmt { background: #4f86c0; } .nb.nb-react { background: #f0a030; } .nb.nb-edit, .nb.nb-heart { background: #8a6fc0; }
+.nb.nb-out { animation: nbOut .25s ease forwards; }
+.ig-tile .nb { position: absolute; top: 6px; left: 6px; margin: 0; z-index: 2; }
+.post-head .nb { margin-left: 0; }
+.card-head .nb { margin-left: 0; }
+@keyframes nbIn { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes nbOut { to { transform: scale(0); opacity: 0; } }
+@keyframes nbPulse { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 3px rgba(255, 220, 120, .95)); } }
+.nav-btn.dot::after { content: attr(data-n); width: auto; min-width: 14px; height: 14px; padding: 0 3px; top: 2px; right: auto; left: calc(50% + 7px); font-size: 10px; line-height: 14px; color: #fff; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .nb { animation: none; } }

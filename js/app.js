@@ -1172,7 +1172,7 @@
     const hasV = ph.some((n) => Store.isVideo(n));
     const badge = hasV ? `<i class="ig-badge">${IGI.play}</i>` : ph.length > 1 ? `<i class="ig-badge">${IGI.many}</i>` : "";
     const pic = first ? `<img src="${esc(mediaUrl(first))}" alt="" loading="lazy" onerror="this.classList.add('broken')">` : `<span class="ig-noimg">${PIXEL.icon(cat, 4)}</span>`;
-    return `<button type="button" class="ig-tile cat-${cat}${first ? "" : " text"}" data-open="${esc(e.id)}" data-id="${esc(e.id)}" aria-label="${esc(e.title || CATS[cat])}">${pic}${badge}<span class="ig-label">${esc(e.title || CATS[cat])}</span></button>`;
+    return `<button type="button" class="ig-tile cat-${cat}${first ? "" : " text"}" data-open="${esc(e.id)}" data-id="${esc(e.id)}" aria-label="${esc(e.title || CATS[cat])}">${pic}${badge}${nbHtml(e.id, "entries")}<span class="ig-label">${esc(e.title || CATS[cat])}</span></button>`;
   }
   // 게시물 하나 (인스타 게시물처럼)
   function igPostHtml(e) {
@@ -1184,7 +1184,7 @@
     return `<article class="ig cat-${cat}" data-id="${esc(e.id)}">
         <header class="ig-head">
           <span class="ig-ava cat-ico ${cat}">${PIXEL.icon(cat, 2)}</span>
-          <div class="ig-who"><b>${esc(e.title)}</b>${e.place ? `<a class="ig-place" href="${esc(mapUrl(e))}" target="_blank" rel="noopener">${PIXEL.icon("pin", 1)}${esc(e.place)}</a>` : `<span>${esc(CATS[cat])}</span>`}</div>
+          <div class="ig-who"><b>${esc(e.title)}${nbHtml(e.id, "entries")}</b>${e.place ? `<a class="ig-place" href="${esc(mapUrl(e))}" target="_blank" rel="noopener">${PIXEL.icon("pin", 1)}${esc(e.place)}</a>` : `<span>${esc(CATS[cat])}</span>`}</div>
           <button type="button" class="link ig-edit" data-edit>수정</button>
         </header>
         <div class="ig-media">${media}<span class="ig-pop" aria-hidden="true">${PIXEL.sprite("heartOn", 10)}</span></div>
@@ -1246,6 +1246,7 @@
     const html = list.map(igPostHtml).join("") || '<p class="empty">지금은 볼 게시물이 없어요</p>';
     if (window.MORPH) MORPH(box, html); else box.innerHTML = html;
     box.querySelectorAll(".gallery-track").forEach(fitGallery);
+    watchSeen(box);
   }
   function openIgView(id) {
     const v = $("igView");
@@ -1342,6 +1343,7 @@
     if (tl.dataset.mode !== state.lmode) { tl.innerHTML = html; tl.dataset.mode = state.lmode; }
     else if (window.MORPH) MORPH(tl, html); else tl.innerHTML = html;
     tl.querySelectorAll(".gallery-track").forEach(fitGallery);
+    watchSeen(tl);
     renderIgView();
   }
 
@@ -1365,6 +1367,7 @@
       void inner.offsetHeight; // 내용을 넣은 다음 프레임부터 펼쳐지게 해요.
     }
     card.classList.add("open");
+    markSeen(id);
     setOpen(card.querySelector(".card-body"), true);
     card.querySelector(".card-head").setAttribute("aria-expanded", "true");
   }
@@ -1379,7 +1382,7 @@
           <button class="check${p.done ? " on" : ""}" data-check aria-label="${p.done ? "다시 하기" : "해냈어요"}">${PIXEL.icon("tick", 2)}</button>
           <button class="card-head" aria-expanded="${open}">
             <span class="cat-ico ${cat}">${PIXEL.icon(cat, 2)}</span>
-            <span class="card-title">${esc(p.title)}</span>
+            <span class="card-title">${esc(p.title)}</span>${nbHtml(p.id, "plans")}
             <span class="mini-heart">${miniHeartHtml(p.id)}</span>
             ${commentsOf(p.id).length ? `<span class="plan-cmt" aria-label="댓글 ${commentsOf(p.id).length}개">💬${commentsOf(p.id).length}</span>` : ""}
             <span class="chev">${PIXEL.icon("down", 2)}</span>
@@ -1467,7 +1470,7 @@
       <article class="post box" data-id="${esc(p.id)}" style="--i:${Math.min(i || 0, 8)}">
         <header class="post-head">
           <span class="who ${who}">${esc(WHO[who])}</span>
-          <span class="post-date">${esc(fmtDate(p.date))}</span>
+          <span class="post-date">${esc(fmtDate(p.date))}</span>${nbHtml(p.id, "diary")}
           <button class="link" data-post-edit>수정</button>
         </header>
         ${galleryHtml(p.photos, "일기 사진")}
@@ -1475,28 +1478,92 @@
         ${feedbackHtml(p.id, p.photos)}
       </article>`;
   }
-  // 상대가 남긴 댓글과 반응 중 아직 못 본 것 (일기 것, 기록 것 따로)
-  function fbNews() {
-    const me = Store.me(), out = { diary: 0, log: 0, plans: 0 };
-    if (!me) return out;
+  // ---------- 안 본 것 표시 ----------
+  // 사람마다 "어디까지 봤는지"를 적어 둬요 (서버에도 저장돼서 폰을 바꿔도 그대로).
+  // 상대가 새로 쓰거나 고치거나, 댓글·반응·하트를 남기면 내가 그 게시물을 볼 때까지 뱃지가 붙어요.
+  function seenMap() {
+    const me = Store.me();
+    if (!me) return null;
+    let v = Store.pair("seen", me);
+    if (!v || typeof v !== "object" || !v.m) {
+      // 처음엔 예전에 그 화면을 마지막으로 연 때까지는 본 걸로 쳐요
+      let b = Date.now();
+      try { const ls = ["hsd.lseen", "hsd.dseen", "hsd.pseen"].map((k) => Number(localStorage.getItem(k)) || 0).filter(Boolean); if (ls.length) b = Math.min.apply(null, ls); } catch (e) { /* 지금부터 */ }
+      v = { b, m: {} };
+      Store.setPairFast("seen", me, v);
+    }
+    return v;
+  }
+  const NB_TEXT = { new: "새 글", cmt: "댓글", react: "반응", edit: "수정", heart: "하트" };
+  // 그 게시물에서 내가 아직 못 본 상대의 것 → { k: 종류, n: 새 댓글 수 } 또는 null
+  function newsOf(id, col) {
+    const me = Store.me(), sv = seenMap();
+    if (!me || !sv) return null;
     const o = partnerOf(me);
-    const seen = { diary: 0, log: 0, plans: 0 };
-    try { seen.diary = Number(localStorage.getItem("hsd.dseen")) || 0; seen.log = Number(localStorage.getItem("hsd.lseen")) || 0; seen.plans = Number(localStorage.getItem("hsd.pseen")) || 0; } catch (e) { /* 그냥 둬요 */ }
-    const where = (id) => (Store.get("entries", id) ? "log" : Store.get("plans", id) ? "plans" : "diary");
-    Store.pairKeys("dc:").forEach((k) => { const v = Store.pair(k, o), wh = where(k.slice(3)); if (Array.isArray(v)) v.forEach((c) => { if (c && !c.d && c.t > seen[wh]) out[wh]++; }); });
-    Store.pairKeys("dr:").forEach((k) => { const wh = where(k.slice(3)); if (Store.pair(k, o) && Store.pairTime(k, o) > seen[wh]) out[wh]++; });
-    return out;
+    const r = Store.get(col, id);
+    if (!r || r.del) return null;
+    const mark = sv.m[id] || 0;
+    let seen = Math.max(sv.b, mark);
+    // 내가 손댄 것도 본 걸로 쳐요
+    if (r.u === me) seen = Math.max(seen, r.t || 0);
+    const myC = Store.pair("dc:" + id, me);
+    if (Array.isArray(myC)) myC.forEach((c) => { if (c && c.t > seen) seen = c.t; });
+    if (Store.pair("dr:" + id, me)) seen = Math.max(seen, Store.pairTime("dr:" + id, me));
+    if (Store.pair("h:" + id, me)) seen = Math.max(seen, Store.pairTime("h:" + id, me));
+    const ks = {};
+    let n = 0;
+    if (r.u === o && (r.t || 0) > seen) ks[!mark && r.by === o && (r.c || 0) > sv.b ? "new" : "edit"] = 1;
+    const oc = Store.pair("dc:" + id, o);
+    if (Array.isArray(oc)) oc.forEach((c) => { if (c && !c.d && c.t > seen) n++; });
+    if (n) ks.cmt = 1;
+    if (Store.pair("dr:" + id, o) && Store.pairTime("dr:" + id, o) > seen) ks.react = 1;
+    if (Store.pair("h:" + id, o) && Store.pairTime("h:" + id, o) > seen) ks.heart = 1;
+    const k = ["new", "cmt", "react", "edit", "heart"].find((x) => ks[x]);
+    return k ? { k, n } : null;
+  }
+  function nbHtml(id, col) {
+    const x = newsOf(id, col);
+    return x ? `<i class="nb nb-${x.k}">${x.k === "cmt" && x.n > 1 ? `댓글 ${x.n}` : NB_TEXT[x.k]}</i>` : "";
+  }
+  function markSeen(id) {
+    const sv = seenMap();
+    if (!sv || !id) return;
+    const had = document.querySelector(`[data-id="${CSS.escape(id)}"] .nb`);
+    sv.m[id] = Date.now();
+    Store.setPairFast("seen", Store.me(), sv);
+    if (had) {
+      document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .nb`).forEach((el) => { el.classList.add("nb-out"); setTimeout(() => el.remove(), 260); });
+      renderDiaryDot();
+    }
+  }
+  // 게시물이 화면에 절반 넘게 0.7초 동안 보이면 본 걸로
+  const seenTimers = new Map();
+  const seenIo = window.IntersectionObserver ? new IntersectionObserver((list) => {
+    list.forEach((e) => {
+      const el = e.target, id = el.dataset.id;
+      if (!el.isConnected) { seenIo.unobserve(el); return; }
+      const vis = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height * 0.5, innerHeight * 0.4);
+      if (vis && !seenTimers.has(el)) {
+        seenTimers.set(el, setTimeout(() => { seenTimers.delete(el); if (el.isConnected && document.visibilityState === "visible" && el.querySelector(".nb")) markSeen(id); }, 700));
+      } else if (!vis && seenTimers.has(el)) { clearTimeout(seenTimers.get(el)); seenTimers.delete(el); }
+    });
+  }, { threshold: [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1] }) : null;
+  function watchSeen(box) {
+    if (!seenIo || !box) return;
+    box.querySelectorAll(".ig[data-id], .post[data-id]").forEach((el) => { if (!el.__sw) { el.__sw = 1; seenIo.observe(el); } });
+  }
+  function newsCount(col) {
+    if (!Store.me()) return 0;
+    return Store.list(col).filter((r) => newsOf(r.id, col)).length;
   }
   let fbTold = 0;
   function renderDiaryDot() {
-    const n = fbNews(), me = Store.me();
-    const bd = document.querySelector('.nav-btn[data-go="diary"]'), bl = document.querySelector('.nav-btn[data-go="log"]');
-    if (bd) bd.classList.toggle("dot", n.diary > 0 && state.view !== "diary");
-    if (bl) bl.classList.toggle("dot", n.log > 0 && state.view !== "log");
-    const bp = document.querySelector('.nav-btn[data-go="plans"]');
-    if (bp) bp.classList.toggle("dot", n.plans > 0 && state.view !== "plans");
-    const total = (state.view === "diary" ? 0 : n.diary) + (state.view === "log" ? 0 : n.log) + (state.view === "plans" ? 0 : n.plans);
-    fbTold = total; // 알림 글은 js/notify.js 가 띄워요
+    const n = { diary: newsCount("diary"), log: newsCount("entries"), plans: newsCount("plans") };
+    [["diary", n.diary], ["log", n.log], ["plans", n.plans]].forEach(([v, c]) => {
+      const b = document.querySelector(`.nav-btn[data-go="${v}"]`);
+      if (b) { b.classList.toggle("dot", c > 0); b.dataset.n = c > 9 ? "9+" : String(c); }
+    });
+    fbTold = n.diary + n.log + n.plans; // 알림 글은 js/notify.js 가 띄워요
   }
   function batchimOf(w) { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; }
   function renderDiary() {
@@ -1505,6 +1572,7 @@
     const html = list.map(postHtml).join("");
     if (window.MORPH) MORPH($("postList"), html); else $("postList").innerHTML = html;
     $("postList").querySelectorAll(".gallery-track").forEach(fitGallery);
+    watchSeen($("postList"));
     $("postEmpty").hidden = list.length > 0;
     // 일기장을 보고 있으면 상대가 남긴 것은 본 걸로
     try { localStorage.setItem("hsd.dseen", String(Date.now())); } catch (e) { /* 그냥 둬요 */ }
@@ -2197,10 +2265,10 @@
     if (openModalEl()) { renderSync(); return; }
     renderView();
     if (state.view !== "home") { renderMoodTags(); renderScenePlant(); }
-    if (state.view !== "diary") renderDiaryDot();
+    renderDiaryDot();
     talePing();
   });
-  setTimeout(() => { if (state.view !== "diary") renderDiaryDot(); }, 1500);
+  setTimeout(renderDiaryDot, 1500);
   let asking = "", waitTold = false;
   Store.onStatus(() => {
     renderSync();
