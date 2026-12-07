@@ -1423,14 +1423,14 @@
   // 일기마다 반응(가진 기분 얼굴 하나)과 댓글을 남겨요. 사람마다 따로 저장돼서 둘이 동시에 남겨도 안 겹쳐요.
   let reactOpen = "";
   // 반응: 한 사람이 이모지를 여러 개 남길 수 있어요. 예전 반응(기분 얼굴 번호)도 그대로 보여요.
-  // 반응은 우리가 만든 기분 얼굴만 써요 (일반 이모지는 안 써요)
+  const EMOJI = ["❤️", "🥰", "😍", "😘", "🥹", "😂", "🤣", "😊", "😆", "😮", "😢", "😭", "🥺", "😡", "👍", "👏", "🙌", "🔥", "✨", "🎉", "💯", "🤤", "😋", "🍀", "💕", "💋", "🫶", "🤗", "😴", "🤔"];
   const REACT_MAX = 12;
   function reactsOf(id, w) {
     const v = Store.pair("dr:" + id, w);
-    if (Array.isArray(v)) return v.filter((x) => typeof x === "number" && x > 0);
+    if (Array.isArray(v)) return v.filter((x) => (typeof x === "string" && x) || (typeof x === "number" && x > 0));
     return Number(v) > 0 ? [Number(v)] : [];
   }
-  function reactItem(x) { return window.Moods ? Moods.html(x, false) : ""; }
+  function reactItem(x) { return typeof x === "number" ? (window.Moods ? Moods.html(x, false) : "") : `<span class="emo">${esc(x)}</span>`; }
   const ICON_REACT = '<svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h5v1H2zM1 1h1v1H1zM7 1h1v1H7zM0 2h1v5H0zM8 2h1v1H8zM2 3h1v2H2zM5 3h1v2H5zM1 7h1v1H1zM2 8h4v1H2zM6 7h1v1H6zM2 6h1v1H2zM5 6h1v1H5zM3 7h2v1H3zM9 6h1v2h2v1h-2v2H9V9H7V8h2z"/></svg>';
   const ICON_SAVE = '<svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" fill="currentColor"><path d="M5 0h2v6h2v1H8v1H7v1H5V8H4V7H3V6h2zM0 9h2v1h8V9h2v3H0z"/></svg>';
   function commentsOf(id) {
@@ -1446,7 +1446,8 @@
     const chips = ["him", "her"].map((w) => reactsOf(id, w).map((x) => `<span class="pr ${w}">${reactItem(x)}</span>`).join("")).join("");
     const own = window.Deco ? Deco.ownedMoods() : [];
     const pick = reactOpen === id
-      ? `<div class="react-pick">${own.length ? own.slice().reverse().map((n) => `<button type="button" class="react-btn${mine.includes(n) ? " active" : ""}" data-react-m="${n}" aria-label="${esc(Moods.name(n))}">${Moods.html(n, false)}</button>`).join("") : '<p class="react-none">아직 기분 얼굴이 없어요. 선물로 받으면 여기서 고를 수 있어요.</p>'}</div>`
+      ? `<div class="react-pick">${EMOJI.map((e) => `<button type="button" class="react-btn${mine.includes(e) ? " active" : ""}" data-react="${esc(e)}" aria-label="${esc(e)}"><span class="emo">${esc(e)}</span></button>`).join("")}` +
+        (own.length ? `<i class="react-sep"></i>` + own.slice().reverse().map((n) => `<button type="button" class="react-btn${mine.includes(n) ? " active" : ""}" data-react-m="${n}" aria-label="${esc(Moods.name(n))}">${Moods.html(n, false)}</button>`).join("") : "") + `</div>`
       : "";
     const cs = commentsOf(id);
     const btns = (me ? `<button type="button" class="fb-ico${reactOpen === id ? " on" : ""}" data-react-open aria-label="반응">${ICON_REACT}</button>` : "") +
@@ -1996,10 +1997,9 @@
         openSave(ph, tr ? currentOf(tr, ph) : ph[0]);
         return;
       }
-      const rb = ev.target.closest("[data-react-m]");
+      const rb = ev.target.closest("[data-react], [data-react-m]");
       if (rb) {
-        const x = Number(rb.dataset.reactM);
-        if (!(x > 0)) return;
+        const x = rb.dataset.react != null ? rb.dataset.react : Number(rb.dataset.reactM);
         const cur = reactsOf(id, me);
         const had = cur.includes(x);
         let next = had ? cur.filter((y) => y !== x) : cur.concat([x]);
