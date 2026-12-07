@@ -239,6 +239,11 @@ export class Couple extends DurableObject {
         videos: this.sql.exec(`SELECT v.name FROM videos v WHERE (SELECT COUNT(*) FROM vparts p WHERE p.name = v.name) >= v.n ORDER BY v.at`).toArray().map((r) => r.name),
       });
     }
+    // 관리용: 한 항목의 모든 버전 (무엇이 언제 바뀌었는지 볼 때)
+    if (p === "/archive/all" && req.method === "GET" && admin) {
+      const since = Number(url.searchParams.get("since") || 0);
+      return json({ list: this.sql.exec(`SELECT kind, id, at, rec FROM archive WHERE at >= ? ORDER BY at`, since).toArray() });
+    }
     // 관리용: 예전 백업에 남아 있던 내용을 보관함에 넣어요
     if (p === "/archive/import" && req.method === "POST" && admin) {
       const b = await req.json().catch(() => ({}));

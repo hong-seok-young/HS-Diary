@@ -493,7 +493,17 @@
       if (opts && opts.soft && db[col][id]) return db[col][id];
       const prev = db[col][id];
       const fresh = !prev || prev.del;
+      // 실제로 바뀐 게 없으면 저장하지 않아요 (그냥 저장만 눌러도 "고쳤어요" 알림이 가지 않게)
+      // 바뀐 칸 이름은 ch 에 적어 둬요 (알림에 "무엇을 바꿨는지" 보여 주려고)
+      let ch = null;
+      if (!fresh && !(opts && opts.soft)) {
+        const META = { id: 1, t: 1, u: 1, c: 1, by: 1, ch: 1, del: 1 };
+        const keys = Array.from(new Set(Object.keys(prev).concat(Object.keys(rec)))).filter((k) => !META[k]);
+        ch = keys.filter((k) => JSON.stringify(prev[k]) !== JSON.stringify(rec[k]));
+        if (!ch.length) return prev;
+      }
       db[col][id] = Object.assign({}, rec, { id, t: opts && opts.soft ? 1 : Date.now() });
+      if (ch) db[col][id].ch = ch; else delete db[col][id].ch;
       if (!(opts && opts.soft) && this.me()) db[col][id].u = this.me(); // 마지막으로 고친 사람
       // 처음 만든 때와 만든 사람 (이야기가 이걸 보고 진행돼요)
       if (fresh && !(opts && opts.soft)) { db[col][id].c = rec.c || Date.now(); if (!rec.by && this.me()) db[col][id].by = this.me(); }

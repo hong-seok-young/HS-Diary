@@ -16,6 +16,8 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* 그냥 둬요 */ } return null; };
   const cut = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n) + "…" : t; };
   const LAB = { entries: ["기록을", "log"], plans: ["할 일을", "plans"], diary: ["일기를", "diary"], cal: ["일정을", "home"] };
+  const FIELD = { title: "제목", date: "날짜", category: "분류", place: "장소", map: "지도", memo: "메모", tags: "태그", photos: "사진·동영상", text: "내용", author: "쓴 사람", time: "시간", end: "끝나는 날", all: "종일", rep: "반복", done: "해냄", start: "시작" };
+  const chOf = (r) => { const l = (Array.isArray(r.ch) ? r.ch : []).map((k) => FIELD[k]).filter(Boolean); return l.length ? ` (${l.slice(0, 3).join("·")} 바꿈)` : ""; };
   const headOf = (col, r) => (col === "diary" ? cut(r.text, 60) : col === "cal" ? cut(r.title, 40) + (r.date ? ` · ${String(r.date).slice(5).replace("-", ".")}` : "") : cut(r.title || r.place || r.text, 50));
 
   // (who)가 (since) 뒤에 한 일들
@@ -30,7 +32,7 @@
       const made = r.c > since && (r.by || r.author) === who;
       if (made) out.push({ t: r.c, k: "new", title: `${S} ${lab} ${col === "cal" ? "등록했어요" : col === "diary" ? "썼어요" : col === "plans" ? "적었어요" : "남겼어요"}`, body: headOf(col, r), tag: col + r.id, url });
       if (col === "plans" && r.dn > since && r.dby === who && r.done) out.push({ t: r.dn, k: "done", title: `${S} 할 일을 해냈어요`, body: cut(r.title, 50), tag: "done" + r.id, url });
-      else if (!made && r.u === who && r.t > since && r.t - (r.c || 0) > 3000 && !(col === "plans" && r.dn > since)) out.push({ t: r.t, k: "edit", title: `${S} ${lab} 고쳤어요`, body: headOf(col, r), tag: col + r.id, url });
+      else if (!made && r.u === who && r.t > since && r.t - (r.c || 0) > 3000 && !(col === "plans" && r.dn > since)) out.push({ t: r.t, k: "edit", title: `${S} ${lab} 고쳤어요`, body: headOf(col, r) + chOf(r), tag: col + r.id, url });
     }));
     all("notes").forEach((r) => { if (!r.del && r.c > since && r.from === who) out.push({ t: r.c, k: "note", title: `${S} 쪽지를 보냈어요`, body: cut(r.text, 80), tag: "note" + r.id, url: "mail" }); });
     const pt = (k) => St.pairTime(k, who);
