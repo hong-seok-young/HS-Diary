@@ -955,6 +955,33 @@
         <time class="ig-date">${esc(relDay(e.date))}</time>
       </article>`;
   }
+  // ---------- 지운 것 (서버 보관함) ----------
+  let trashCache = null;
+  function trashItems() {
+    if (!trashCache) return null;
+    return trashCache.filter((a) => (a.kind === "entries" || a.kind === "diary") && a.rec && !Store.get(a.kind, a.id))
+      .sort((x, y) => String((y.rec.date || "")).localeCompare(String(x.rec.date || "")) || y.at - x.at);
+  }
+  function renderTrash() {
+    const list = trashItems();
+    const box = $("trashList");
+    if (list === null) { box.innerHTML = `<p class="empty">${trashCache === false ? "서버에 이어져 있을 때만 볼 수 있어요" : "불러오는 중"}</p>`; return; }
+    if (!list.length) { box.innerHTML = '<p class="empty">지운 것이 없어요</p>'; return; }
+    box.innerHTML = list.map((a) => {
+      const r = a.rec, ph = mediaOf(r);
+      const name = a.kind === "entries" ? r.title || "제목 없음" : String(r.text || "").split("\n")[0].slice(0, 40) || "사진 일기";
+      const thumbs = ph.slice(0, 6).map((n) => `<span class="tr-th${Store.isVideo(n) ? " v" : ""}"><img src="${esc(mediaUrl(n))}" alt="" loading="lazy" onerror="this.classList.add('broken')"></span>`).join("");
+      return `<div class="tr-item"><div class="tr-top"><span class="tr-kind">${a.kind === "entries" ? "기록" : "일기"}</span><b>${esc(name)}</b><small>${esc(fmtDate(r.date))}</small></div>${thumbs ? `<div class="tr-ths">${thumbs}${ph.length > 6 ? `<span class="tr-more">+${ph.length - 6}</span>` : ""}</div>` : ""}<button type="button" class="btn small primary" data-restore="${esc(a.kind)}|${esc(a.id)}">되살리기</button></div>`;
+    }).join("");
+  }
+  async function openTrash() {
+    trashCache = null;
+    renderTrash();
+    openModal($("trashModal"));
+    const got = await Store.archive();
+    trashCache = got || false;
+    renderTrash();
+  }
   // 칸을 누르면 그 게시물부터 아래로 넘겨 보는 화면
   function renderIgView() {
     const box = $("igViewList");
@@ -1474,6 +1501,18 @@
     $("search").addEventListener("input", (ev) => setFilter({ q: ev.target.value }));
     $("sort").addEventListener("change", (ev) => setFilter({ sort: ev.target.value }));
     $("btnClearFilter").addEventListener("click", () => setFilter({ q: "" }));
+    document.querySelectorAll("[data-trash]").forEach((b) => b.addEventListener("click", openTrash));
+    $("trashList").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-restore]");
+      if (!b || !trashCache) return;
+      const [kind, id] = b.dataset.restore.split("|");
+      const a = trashCache.find((x) => x.kind === kind && x.id === id);
+      if (!a) return;
+      silently(() => Store.put(kind, Object.assign({}, a.rec, { id })));
+      toast(kind === "entries" ? "기록을 되살렸어요" : "일기를 되살렸어요");
+      renderTrash();
+      if (state.view === "log") renderLog(); else if (state.view === "diary") renderDiary();
+    });
     $("timeline").addEventListener("click", (ev) => { igClick(ev); });
     $("igViewList").addEventListener("click", (ev) => { igClick(ev); });
     $("logModes").querySelectorAll("[data-lmode]").forEach((b) => { b.innerHTML = IGI[b.dataset.lmode]; });

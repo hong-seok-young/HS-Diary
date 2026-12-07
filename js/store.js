@@ -586,6 +586,16 @@
       if (!pendingVideos.has(name)) return null;
       return vProg.has(name) ? vProg.get(name) : (Number(ls("hsd.vdone." + name)) || 0) / Math.max(1, Math.ceil(pendingVideos.get(name).size / VCH));
     },
+    // 보관함: 서버에 쌓인 기록·일기의 마지막 내용 (지운 것도 남아 있어요)
+    async archive() {
+      await ready;
+      if (!API || !token()) return null;
+      try {
+        const r = await fetch(`${API}/archive?t=${Date.now()}`, { headers: auth(), cache: "no-store" });
+        if (!r.ok) return null;
+        return (await r.json()).list || [];
+      } catch (e) { return null; }
+    },
     pendingVideoCount() {
       return pendingVideos.size;
     },

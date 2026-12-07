@@ -77,6 +77,8 @@ export class Couple extends DurableObject {
     // 동영상: 한 조각(1.8MB 안쪽)씩 나눠 담아요. videos 는 이름·종류·크기·조각 수
     this.sql.exec(`CREATE TABLE IF NOT EXISTS videos (name TEXT PRIMARY KEY, type TEXT, size INTEGER, n INTEGER, at INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS vparts (name TEXT, idx INTEGER, data BLOB, PRIMARY KEY (name, idx))`);
+    // 보관함: 기록·일기·할 거가 바뀔 때마다 그 내용을 따로 쌓아 둬요. 지워도 여기엔 남아요 (사진 이름도 같이)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS archive (kind TEXT, id TEXT, at INTEGER, rec TEXT, PRIMARY KEY (kind, id, at))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reqs (id TEXT PRIMARY KEY, who TEXT, at INTEGER, status TEXT, tok TEXT, ua TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, who TEXT, p256dh TEXT, auth TEXT, at INTEGER, ok INTEGER, fail TEXT)`);
   }
@@ -121,6 +123,21 @@ export class Couple extends DurableObject {
     const tok = rid(24);
     this.sql.exec(`INSERT INTO devices (tok, who, at, seen, ua, okby, did) VALUES (?, ?, ?, ?, ?, ?, '')`, tok, who, Date.now(), Date.now(), String(ua || "").slice(0, 80), by || "first");
     return tok;
+  }
+  // 바뀐 항목만 보관함에 한 벌 더 쌓아요. (지운 표시만 남은 항목은 빼요. 지우기 전 내용이 이미 있으니까)
+  archiveDiff(prev, next) {
+    const strip = (r) => { if (!r || r.del) return ""; const o = Object.assign({}, r); delete o.t; delete o.u; return JSON.stringify(o); };
+    const now = Date.now();
+    const empty = this.sql.exec(`SELECT COUNT(*) AS n FROM archive`).toArray()[0].n === 0;
+    ["entries", "diary", "plans"].forEach((kind) => {
+      const a = (prev && prev[kind]) || {}, b = (next && next[kind]) || {};
+      // 처음 한 번은 지금 있는 것도 다 넣어요
+      if (empty) Object.keys(a).forEach((id) => { const sa = strip(a[id]); if (sa) this.sql.exec(`INSERT OR IGNORE INTO archive (kind, id, at, rec) VALUES (?, ?, ?, ?)`, kind, id, now - 1, sa); });
+      Object.keys(b).forEach((id) => {
+        const sb = strip(b[id]);
+        if (sb && sb !== strip(a[id])) this.sql.exec(`INSERT OR IGNORE INTO archive (kind, id, at, rec) VALUES (?, ?, ?, ?)`, kind, id, now, sb);
+      });
+    });
   }
   async fetch(req) {
     const url = new URL(req.url);
@@ -200,12 +217,31 @@ export class Couple extends DurableObject {
       if (!admin && Number(b.v) !== v) return json({ error: "conflict", v }, 409);
       const text = JSON.stringify(b.db);
       if (text.length > 1900000) return json({ error: "too big" }, 413);
+      try { this.archiveDiff(JSON.parse(this.get("db") || "null"), b.db); } catch (e) { /* 보관이 안 돼도 저장은 해요 */ }
       this.set("db", text);
       this.set("v", String(v + 1));
       this.ctx.getWebSockets().forEach((w) => { try { w.send(String(v + 1)); } catch (e) { /* 끊긴 줄 */ } });
       // 상대에게 알릴 말이 같이 왔으면 상대 폰들에 알림을 보내요 (답은 기다리지 않고 먼저 돌려줘요)
       if (dev && Array.isArray(b.push) && b.push.length) this.ctx.waitUntil(this.pushOthers(dev.who, b.push));
       return json({ v: v + 1 });
+    }
+
+    // 보관함 보기: 항목마다 가장 마지막에 저장된 내용 (지금 지워진 것을 찾아 되살릴 때 써요)
+    if (p === "/archive" && req.method === "GET") {
+      const rows = this.sql.exec(`SELECT a.kind, a.id, a.at, a.rec FROM archive a JOIN (SELECT kind, id, MAX(at) AS m FROM archive GROUP BY kind, id) l ON a.kind = l.kind AND a.id = l.id AND a.at = l.m`).toArray();
+      return json({ list: rows.map((r) => ({ kind: r.kind, id: r.id, at: r.at, rec: JSON.parse(r.rec) })) });
+    }
+
+    // 관리용: 예전 백업에 남아 있던 내용을 보관함에 넣어요
+    if (p === "/archive/import" && req.method === "POST" && admin) {
+      const b = await req.json().catch(() => ({}));
+      let n = 0;
+      (Array.isArray(b.list) ? b.list : []).forEach((r) => {
+        if (!r || !["entries", "diary", "plans"].includes(r.kind) || !r.id || !r.rec || r.rec.del) return;
+        this.sql.exec(`INSERT OR IGNORE INTO archive (kind, id, at, rec) VALUES (?, ?, ?, ?)`, r.kind, String(r.id), Number(r.at) || 1, JSON.stringify(r.rec));
+        n++;
+      });
+      return json({ ok: true, n });
     }
 
     // ---- 폰 알림 받기 등록 ----
@@ -300,8 +336,8 @@ export class Couple extends DurableObject {
         if (partial) h["Content-Range"] = `bytes ${start}-${end}/${v.size}`;
         return new Response(out, { status: partial ? 206 : 200, headers: h });
       }
-      // 관리용: 동영상 하나 지우기
-      if (req.method === "DELETE" && parts.length === 1 && admin) {
+      // 관리용: 시험으로 올린 동영상 지우기 (이름이 vdtest 로 시작하는 것만)
+      if (req.method === "DELETE" && parts.length === 1 && admin && /^vdtest/.test(name)) {
         this.sql.exec(`DELETE FROM vparts WHERE name = ?`, name);
         this.sql.exec(`DELETE FROM videos WHERE name = ?`, name);
         return json({ ok: true });
@@ -310,11 +346,12 @@ export class Couple extends DurableObject {
     }
     // 관리용: 다 비우기 (시험 서버에서만 써요)
     if (p === "/reset" && admin && req.method === "POST") {
-      ["kv", "devices", "photos", "reqs", "subs", "videos", "vparts"].forEach((t) => this.sql.exec(`DELETE FROM ${t}`));
+      // 사진·동영상·보관함은 비우지 않아요 (한 번 올린 것은 계속 남겨요)
+      ["kv", "devices", "reqs", "subs"].forEach((t) => this.sql.exec(`DELETE FROM ${t}`));
       return json({ ok: true });
     }
     if (p === "/devices" && admin) {
-      return json({ list: this.sql.exec(`SELECT who, at, seen FROM devices`).toArray(), reqs: this.sql.exec(`SELECT id, who, at, status FROM reqs`).toArray(), v: this.get("v"), photos: this.sql.exec(`SELECT COUNT(*) AS n FROM photos`).toArray()[0].n, videos: this.sql.exec(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM videos`).toArray()[0], subs: this.sql.exec(`SELECT who, at, ok, fail, substr(endpoint, 9, 28) AS host FROM subs`).toArray() });
+      return json({ list: this.sql.exec(`SELECT who, at, seen FROM devices`).toArray(), reqs: this.sql.exec(`SELECT id, who, at, status FROM reqs`).toArray(), v: this.get("v"), photos: this.sql.exec(`SELECT COUNT(*) AS n FROM photos`).toArray()[0].n, videos: this.sql.exec(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM videos`).toArray()[0], archive: this.sql.exec(`SELECT COUNT(*) AS n FROM archive`).toArray()[0].n, subs: this.sql.exec(`SELECT who, at, ok, fail, substr(endpoint, 9, 28) AS host FROM subs`).toArray() });
     }
     return json({ error: "not found" }, 404);
   }
