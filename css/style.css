@@ -2034,12 +2034,13 @@ body.trip-on .back-btn i::after { background: #fff; }
 .ig-noimg { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); line-height: 0; opacity: .8; }
 .ig-badge { position: absolute; top: 6px; right: 6px; line-height: 0; color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
 .ig-label {
-  position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); max-width: 88%; width: max-content;
-  padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .82); color: #fff;
-  font-size: 13px; line-height: 18px; text-align: center; word-break: keep-all; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  position: absolute; left: 6px; right: 6px; bottom: 5px;
+  color: #fff; font-size: 11.5px; line-height: 15px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 3px rgba(0, 0, 0, .8), 0 0 8px rgba(0, 0, 0, .5);
+  pointer-events: none;
 }
-.ig-tile.text .ig-label { bottom: 22%; }
+.ig-tile.text .ig-label { color: var(--ink); text-shadow: none; }
 
 /* 게시물 */
 .ig { background: var(--panel); margin: 0 calc(-1 * (var(--gap) + var(--sa-r))) 14px calc(-1 * (var(--gap) + var(--sa-l))); padding-bottom: 8px; border-bottom: 2px solid var(--line); }
