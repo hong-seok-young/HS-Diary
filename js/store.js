@@ -311,7 +311,7 @@
         const n = Math.max(1, Math.ceil(blob.size / VCH));
         const isOrig = /\.orig$/.test(name);
         const type = isOrig
-          ? (/^image\/[\w.+-]+$/.test(blob.type || "") ? blob.type : /\.hei[cf]$/i.test(blob.name || "") ? "image/heic" : "image/jpeg")
+          ? (/^(image|video)\/[\w.+-]+$/.test(blob.type || "") ? blob.type : /\.hei[cf]$/i.test(blob.name || "") ? "image/heic" : /\.(mov|mp4|m4v)$/i.test(blob.name || "") ? "video/quicktime" : /\.mp4\.orig$/.test(name) ? "video/mp4" : "image/jpeg")
           : /^video\/[\w.+-]+$/.test(blob.type || "") && blob.type !== "video/quicktime" ? blob.type : "video/mp4";
         let idx = Number(ls("hsd.vdone." + name)) || 0;
         while (idx < n) {
@@ -555,7 +555,7 @@
     async addPhoto(blob, dims, orig) {
       await ready;
       const name = uid("ph") + (dims && dims.w && dims.h ? `_${dims.w}x${dims.h}` : "") + ".jpg";
-      if (orig && orig.size && orig.size <= 200 * 1024 * 1024) {
+      if (orig && orig.size && orig.size <= 1024 * 1024 * 1024) {
         const on = origOf(name);
         pendingVideos.set(on, orig);
         photoUrls.set(on, URL.createObjectURL(orig));
@@ -599,6 +599,18 @@
       schedule();
       setTimeout(() => videoLoop(), 300);
       return name;
+    },
+    // 이미 올라간 사진·동영상에 원본을 나중에 붙여요
+    async addOriginal(name, file) {
+      await ready;
+      const on = origOf(name);
+      if (!file || pendingVideos.has(on)) return on;
+      pendingVideos.set(on, file);
+      photoUrls.set(on, URL.createObjectURL(file));
+      await idbPut({ name: on, blob: file, video: true });
+      vProg.set(on, 0);
+      setTimeout(() => videoLoop(), 300);
+      return on;
     },
     videoUrl(name) {
       if (!name) return "";

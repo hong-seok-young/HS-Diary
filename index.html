@@ -134,6 +134,7 @@
       <header class="view-head">
         <h1>기록</h1>
         <div class="head-btns">
+          <button class="btn small" data-orig>원본</button>
           <button class="btn small" data-trash>지운 것</button>
           <button class="btn small" id="btnSearch" aria-expanded="false"><span data-icon="search"></span>찾기</button>
         </div>
@@ -182,7 +183,10 @@
     <main class="container">
       <header class="view-head">
         <h1>일기장</h1>
-        <button class="btn small" data-trash>지운 것</button>
+        <div class="head-btns">
+          <button class="btn small" data-orig>원본</button>
+          <button class="btn small" data-trash>지운 것</button>
+        </div>
       </header>
       <div class="post-list" id="postList"></div>
       <p class="empty" id="postEmpty" hidden>첫 일기를 써 봐요</p>
@@ -307,6 +311,16 @@
       <div class="modal-btns"><button type="button" class="btn" data-close>닫기</button></div>
     </div>
   </div>
+
+  <!-- 원본 채우기 -->
+  <div class="modal" id="origModal" hidden>
+    <div class="modal-card box">
+      <h2>원본 채우기</h2>
+      <div id="origBody"></div>
+      <div class="modal-btns"><button type="button" class="btn" data-close>닫기</button></div>
+    </div>
+  </div>
+  <input type="file" id="origPick" class="file-pick" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true">
 
   <!-- 기록 넘겨 보기 (격자에서 누르면) -->
   <div class="modal ig-view" id="igView" hidden>

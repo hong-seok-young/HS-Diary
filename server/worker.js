@@ -237,6 +237,7 @@ export class Couple extends DurableObject {
       return json({
         photos: this.sql.exec(`SELECT name FROM photos`).toArray().map((r) => r.name),
         videos: this.sql.exec(`SELECT v.name FROM videos v WHERE (SELECT COUNT(*) FROM vparts p WHERE p.name = v.name) >= v.n ORDER BY v.at`).toArray().map((r) => r.name),
+        sizes: Object.fromEntries(this.sql.exec(`SELECT name, size FROM videos`).toArray().map((r) => [r.name, r.size])),
       });
     }
     // 관리용: 한 항목의 모든 버전 (무엇이 언제 바뀌었는지 볼 때)
@@ -307,7 +308,7 @@ export class Couple extends DurableObject {
       if (req.method === "PUT" && parts.length === 2) {
         const idx = Number(parts[1]), n = Number(url.searchParams.get("n")), size = Number(url.searchParams.get("size"));
         const type = String(url.searchParams.get("type") || "video/mp4").slice(0, 40);
-        if (!(idx >= 0 && idx < n && n <= 120 && size > 0 && size <= n * CH)) return json({ error: "part" }, 400);
+        if (!(idx >= 0 && idx < n && n <= 600 && size > 0 && size <= n * CH)) return json({ error: "part" }, 400);
         const buf = await req.arrayBuffer();
         if (buf.byteLength > CH || (idx < n - 1 && buf.byteLength !== CH)) return json({ error: "size" }, 413);
         // 다 합쳐 4.5GB 를 넘으면 더 안 받아요 (무료 저장 공간 안에서 쓰려고)

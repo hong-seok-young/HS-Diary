@@ -305,7 +305,7 @@
     if (box) box.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`;
     fitGallery(v.closest(".gallery-track"));
   }, true);
-  const VIDEO_MAX = 200 * 1024 * 1024;
+  const VIDEO_MAX = 1024 * 1024 * 1024;
   function mediaUrl(name) { return Store.isVideo(name) ? Store.photoUrl(Store.posterOf(name)) : Store.photoUrl(name); }
   function videoTag(name, cls) {
     return `<video class="${cls || ""}" data-n="${esc(name)}" src="${esc(Store.videoUrl(name))}" poster="${esc(Store.photoUrl(Store.posterOf(name)))}" controls playsinline preload="metadata" data-tries="0" onerror="window.__vErr&&__vErr(this)"></video>`;
@@ -332,19 +332,19 @@
     if (!name || saving) return;
     saving = true;
     const isV = Store.isVideo(name);
-    const cands = isV ? [Store.videoUrl(name)] : [Store.videoUrl(Store.origOf(name)), Store.photoUrl(name)];
+    const cands = isV ? [Store.videoUrl(Store.origOf(name)), Store.videoUrl(name)] : [Store.videoUrl(Store.origOf(name)), Store.photoUrl(name)];
     toast(isV ? "동영상 받는 중" : "원본 받는 중");
     let blob = null, orig = false;
     try {
       for (let k = 0; k < cands.length && !blob; k++) {
-        try { const r = await fetch(cands[k]); if (r.ok) { blob = await r.blob(); orig = isV || k === 0; } } catch (e) { /* 다음 후보 */ }
+        try { const r = await fetch(cands[k]); if (r.ok) { blob = await r.blob(); orig = k === 0; } } catch (e) { /* 다음 후보 */ }
       }
     } finally { saving = false; }
     if (!blob) { toast("못 받았어요. 인터넷을 확인해 줘요"); return; }
     const type = blob.type || (isV ? "video/mp4" : "image/jpeg");
     const fname = `hs-${name.replace(/\.\w+$/, "").replace(/_\d+x\d+$/, "")}.${EXT[type] || (isV ? "mp4" : "jpg")}`;
     const file = new File([blob], fname, { type });
-    const note = orig ? "" : " (예전에 올린 사진이라 원본이 없어서 앱에 올라간 크기예요)";
+    const note = orig ? "" : isV ? " (따로 채운 원본이 없어서 올라간 파일 그대로예요)" : " (원본이 없어서 앱에 올라간 크기예요. '원본' 단추로 채울 수 있어요)";
     // 아이폰: 공유 창에서 "이미지 저장"/"비디오 저장"을 누르면 사진 앱에 들어가요
     if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) {
@@ -360,6 +360,109 @@
     a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 60000);
     toast((orig ? "원본을 저장했어요" : "저장했어요") + note);
+  }
+  // ---------- 원본 채우기: 앨범에서 고르면 그림을 비교해서 맞는 기록에 원본을 붙여요 ----------
+  let origMedia = null, origTargets = {}, origResults = [], origBusy = false;
+  const origDone = new Set(); // 이번에 채운 것
+  function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  }
+  // 그림 지문: 9×8 밝기 차이(dHash) + 8×8 평균(aHash) = 128칸
+  function printOf(img) {
+    const c = document.createElement("canvas"); c.width = 9; c.height = 8;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 9, 8);
+    const d = g.getImageData(0, 0, 9, 8).data, L = [];
+    for (let i = 0; i < 72; i++) L.push(d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11);
+    const bits = [];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(L[y * 9 + x] > L[y * 9 + x + 1] ? 1 : 0);
+    const a = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) a.push(L[y * 9 + x]);
+    const avg = a.reduce((m, v) => m + v, 0) / 64;
+    a.forEach((v) => bits.push(v > avg ? 1 : 0));
+    return bits;
+  }
+  const printDist = (p, q) => { let n = 0; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) n++; return n; };
+  async function printOfUrl(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error("img");
+    const u = URL.createObjectURL(await r.blob());
+    try { return printOf(await loadImg(u)); } finally { URL.revokeObjectURL(u); }
+  }
+  async function printOfFile(f) {
+    const isV = /^video\//.test(f.type || "") || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || "");
+    const blob = isV ? await videoPoster(f) : f;
+    if (!blob) throw new Error("frame");
+    const u = URL.createObjectURL(blob);
+    try { const img = await loadImg(u); return { print: printOf(img), isV, w: isV ? blob.w : img.naturalWidth, h: isV ? blob.h : img.naturalHeight }; } finally { URL.revokeObjectURL(u); }
+  }
+  function origAll() {
+    const out = [];
+    ["entries", "diary"].forEach((k) => Store.list(k).forEach((r) => mediaOf(r).forEach((n) => out.push({ name: n, by: r.by || r.author || "", title: k === "entries" ? r.title : String(r.text || "").slice(0, 20), date: r.date }))));
+    return out;
+  }
+  function hasOrig(n) {
+    return origDone.has(n) || !!(origMedia && (origMedia.videos || []).includes(Store.origOf(n))) || Store.videoProgress(Store.origOf(n)) !== null;
+  }
+  function renderOrig() {
+    const box = $("origBody");
+    if (!origMedia) { box.innerHTML = `<p class="empty">${origMedia === false ? "서버에 이어져 있을 때만 쓸 수 있어요" : "불러오는 중"}</p>`; return; }
+    const miss = origAll().filter((t) => !hasOrig(t.name));
+    const np = miss.filter((t) => !Store.isVideo(t.name)).length, nv = miss.length - np;
+    const me = Store.me(), mine = miss.filter((t) => t.by === me).length;
+    const res = origResults.map((r) => {
+      const prog = r.name ? Store.videoProgress(Store.origOf(r.name)) : null;
+      const st = r.state === "ok" ? (prog === null ? "원본 채움" : prog < 0 ? "저장 공간이 없어요" : `올리는 중 ${Math.floor(prog * 100)}%`) : r.state === "same" ? "이미 원본이에요" : r.state === "busy" ? "비교 중" : r.state === "had" ? "이미 원본이 있어요" : "맞는 기록을 못 찾았어요";
+      return `<div class="or-item ${r.state}">${r.name ? `<img src="${esc(mediaUrl(r.name))}" alt="">` : '<span class="or-none">?</span>'}<div><b>${esc(r.title || r.file)}</b><small>${esc(st)}${r.w ? ` · ${r.w}×${r.h}` : ""} · ${(r.size / 1048576).toFixed(1)}MB</small></div></div>`;
+    }).join("");
+    box.innerHTML = `<p class="or-sum">원본이 없는 것: 사진 ${np}장 · 동영상 ${nv}개${me ? ` (그중 ${esc(WHO[me])}${batchimOf(WHO[me]) ? "이가" : "가"} 올린 것 ${mine}개)` : ""}</p>
+      <p class="or-note">원본은 올린 사람 폰 앨범에 있어요. 그 사진·동영상을 여러 개 한꺼번에 골라 주면, 앱이 그림을 비교해서 맞는 기록에 원본을 붙여요. 기록은 그대로고, '원본' 단추로 저장할 때 원본이 나와요.</p>
+      ${isIOS ? `<p class="or-note warn">아이폰은 앨범에서 고를 때 동영상을 줄여서 넘겨줄 때가 있어요. 그러면 아래 크기가 1280×720처럼 작게 나와요. 그럴 땐 사진 앱에서 공유 → '파일에 저장'을 한 뒤, 여기서 고를 때 '파일 선택'으로 골라 봐 줘요.</p>` : ""}
+      <button type="button" class="btn primary" id="origPickBtn"${origBusy ? " disabled" : ""}>${origBusy ? "비교하는 중…" : "앨범에서 고르기"}</button>
+      ${res ? `<div class="or-list">${res}</div>` : ""}`;
+  }
+  async function openOrig() {
+    origMedia = null; origResults = [];
+    renderOrig();
+    openModal($("origModal"));
+    origMedia = (await Store.mediaList()) || false;
+    renderOrig();
+  }
+  async function onOrigFiles(files) {
+    files = Array.from(files || []);
+    if (!files.length || origBusy) return;
+    origBusy = true;
+    origResults = files.map((f) => ({ file: f.name, size: f.size, state: "busy" }));
+    renderOrig();
+    try {
+      // 비교할 대상: 아직 원본이 없는 것 (화면용 사진, 동영상은 첫 장면 그림)
+      const targets = [];
+      for (const t of origAll()) {
+        if (hasOrig(t.name)) continue;
+        if (!origTargets[t.name]) {
+          try { origTargets[t.name] = await printOfUrl(Store.isVideo(t.name) ? Store.photoUrl(Store.posterOf(t.name)) : Store.photoUrl(t.name)); } catch (e) { origTargets[t.name] = null; }
+        }
+        if (origTargets[t.name]) targets.push(t);
+      }
+      const used = new Set();
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i], r = origResults[i];
+        try {
+          const pf = await printOfFile(f);
+          r.w = pf.w; r.h = pf.h;
+          let best = null, bd = 999;
+          targets.forEach((t) => { if (used.has(t.name) || Store.isVideo(t.name) !== pf.isV) return; const dd = printDist(pf.print, origTargets[t.name]); if (dd < bd) { bd = dd; best = t; } });
+          if (best && bd <= 20) {
+            used.add(best.name);
+            r.name = best.name; r.title = best.title;
+            const sz = origMedia.sizes && origMedia.sizes[best.name];
+            if (pf.isV && sz === f.size) r.state = "same";
+            else { await Store.addOriginal(best.name, f); origDone.add(best.name); r.state = "ok"; }
+          } else r.state = "none";
+        } catch (e) { r.state = "none"; }
+        renderOrig();
+      }
+    } finally { origBusy = false; renderOrig(); }
+    const ok = origResults.filter((r) => r.state === "ok").length;
+    toast(ok ? `원본 ${ok}개를 채우는 중이에요 (뒤에서 올라가요)` : "맞는 기록을 못 찾았어요");
   }
   function currentOf(track, photos) {
     const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
@@ -389,7 +492,7 @@
       const isV = /^video\//.test(f.type || "") || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || "");
       try {
         if (isV) {
-          if (f.size > VIDEO_MAX) { toast("동영상이 너무 커요 (200MB까지). 폰에서 잘라서 넣어 줘요"); continue; }
+          if (f.size > VIDEO_MAX) { toast("동영상이 너무 커요 (1GB까지). 폰에서 잘라서 넣어 줘요"); continue; }
           const poster = await videoPoster(f);
           picker.photos.push(await Store.addVideo(f, poster));
         } else {
@@ -1639,6 +1742,10 @@
     $("sort").addEventListener("change", (ev) => setFilter({ sort: ev.target.value }));
     $("btnClearFilter").addEventListener("click", () => setFilter({ q: "" }));
     document.querySelectorAll("[data-trash]").forEach((b) => b.addEventListener("click", openTrash));
+    document.querySelectorAll("[data-orig]").forEach((b) => b.addEventListener("click", openOrig));
+    $("origBody").addEventListener("click", (ev) => { if (ev.target.closest("#origPickBtn")) $("origPick").click(); });
+    $("origPick").addEventListener("change", (ev) => { const fs = Array.from(ev.target.files || []); ev.target.value = ""; onOrigFiles(fs); });
+    window.addEventListener("hsd-video", () => { if (!$("origModal").hidden && !origBusy) renderOrig(); });
     $("trashList").addEventListener("click", (ev) => {
       const th = ev.target.closest("[data-oi]");
       if (th) { try { openLightbox(JSON.parse(th.parentNode.dataset.photos), Number(th.dataset.oi) || 0); } catch (e) { /* 그냥 둬요 */ } return; }
