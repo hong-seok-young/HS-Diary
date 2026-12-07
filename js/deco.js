@@ -600,7 +600,7 @@
     uroot = document.createElement("div");
     uroot.className = "unlock";
     uroot.hidden = true;
-    uroot.innerHTML = `<div class="ul-flash"></div><div class="ul-stage" id="ulStage"><i class="ul-count" id="ulCount"></i><div class="ul-garland" id="ulGar"></div><div class="ul-glow"></div><div class="ul-bits" id="ulBits"></div><i class="ul-new" id="ulNew">NEW!</i><div class="ul-art" id="ulArt"></div><b class="ul-name" id="ulName"></b><p class="ul-why" id="ulWhy"></p><i class="ul-hint" id="ulHint"></i></div>
+    uroot.innerHTML = `<div class="ul-flash"></div><div class="ul-stage" id="ulStage"><i class="ul-count" id="ulCount"></i><button type="button" class="ul-skip" id="ulSkip" data-u="skip">건너뛰기</button><div class="ul-garland" id="ulGar"></div><div class="ul-glow"></div><div class="ul-bits" id="ulBits"></div><i class="ul-new" id="ulNew">NEW!</i><div class="ul-art" id="ulArt"></div><b class="ul-name" id="ulName"></b><p class="ul-why" id="ulWhy"></p><i class="ul-hint" id="ulHint"></i></div>
       <div class="tale-box ul-box"><div class="tale-head" id="ulHead"></div><div class="tale-body"><span class="tale-face"><img class="px" alt="" id="ulFace"></span><div class="tale-text"><b class="tale-name" id="ulWho"></b><p id="ulLine"></p></div></div><div class="tale-btns" id="ulBtns"></div></div>`;
     document.body.appendChild(uroot);
     uroot.addEventListener("click", (ev) => {
@@ -679,6 +679,8 @@
     const first = u.who === "her" ? "her" : "him";
     const who = ustep === 0 ? first : first === "him" ? "her" : "him";
     $("ulCount").textContent = utotal > 1 ? `${utotal - uq.length} / ${utotal}` : "";
+    const left = Math.max(uq.length + 1, unseen().length);
+    $("ulSkip").textContent = left > 1 ? `모두 건너뛰기 (${left})` : "건너뛰기";
     $("ulHead").textContent = whyOf(u);
     uroot.dataset.step = String(ustep);
     uroot.dataset.cat = u.cat;
@@ -724,6 +726,8 @@
       else setPart(u.part || "t", { d: u.di === undefined ? u.item : u.di });
     }
     markSeen(u.id);
+    // 건너뛰기: 남은 선물은 다 받은 걸로 하고 바로 닫아요 (도감·옷장에는 그대로 있어요)
+    if (k === "skip") { uq.concat(unseen()).forEach((x) => markSeen(x.id)); uq = []; clearInterval(utype); utype = 0; }
     clearInterval(uTimer);
     if (window.FX) FX.clear();
     if (uq.length) { ucur = uq.shift(); ustep = 0; ushow(); return; }
