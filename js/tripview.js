@@ -118,7 +118,7 @@
     more.push(["when", "🗓️ 언제 갈까"], ["us", "💑 우리"]);
     return {
       day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
-      way: [["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]],
+      way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
       check: [["todo", "✅ 할 일"], ["pack", "🎒 짐"]],
       more,
     };
@@ -147,11 +147,76 @@
     const fn = {
       intro: vIntro, plan: vPlan, food: () => vCards("food"), shop: () => vCards("shop"), sight: () => vCards("sight"),
       getting: vGetting, around: vAround, areas: vAreas, todo: () => vCheck("todo"), pack: () => vCheck("pack"),
-      info: vInfo, say: vSay, cost: vCost, tel: vTel, when: vWhen, us: vUs,
+      info: vInfo, say: vSay, cost: vCost, tel: vTel, when: vWhen, us: vUs, route: vRoute,
     }[sub];
     $("main").innerHTML = `<section class="view"><div class="sub${sub === "plan" ? " plan" : ""}${anim ? "" : " still"}" data-sub="${sub}">${D ? fn() : `<p class="empty">${loadFail ? "이곳 자료는 아직 준비 중이에요" : "불러오는 중…"}</p>`}</div></section>`;
     if (sub === "intro") bindIntro();
+    if (sub === "route" && D) initRoute();
   }
+
+  // 동선 지도 (D.route): 날짜마다 다른 색 선으로 장소를 이어요. 선은 곧게 이은 그림이고, 실제 길은 지도 앱으로 봐요.
+  // 지도 그림은 Leaflet + OpenStreetMap 을 쓰고, 못 불러오면 아래 글 목록만 보여요.
+  let rmap = null, rday = "all";
+  function vRoute() {
+    const R = D.route, pl = R.places;
+    const nm = (k) => (pl[k] ? pl[k][2] : k);
+    let h = `<div class="rchips" id="rchips"><button data-rday="all" aria-pressed="${rday === "all"}">전체</button>` +
+      R.days.map((d, i) => `<button data-rday="${i}" aria-pressed="${String(rday) === String(i)}" style="--rc:${esc(d.color)}">${esc(d.label)}</button>`).join("") + `</div>`;
+    h += `<div class="rmap" id="rmap"><p class="empty">지도 불러오는 중…</p></div>`;
+    if (R.note) h += `<p class="hint">${esc(R.note)}</p>`;
+    h += `<ul class="gas">` + R.days.map((d) => `<li><span class="tg ic rdot" style="background:${esc(d.color)}"></span><div><b>${esc(d.label)}</b><span class="sn">${d.path.map((k) => esc(nm(k))).join(" → ")}</span></div></li>`).join("");
+    (R.extra || []).forEach((x) => { h += `<li><span class="tg ic rdot gray"></span><div><b>${esc(nm(x.id))}</b><span class="sn">${esc(x.note || "")}</span></div></li>`; });
+    return h + `</ul>`;
+  }
+  let lfWait = null;
+  function leaflet() {
+    if (window.L) return Promise.resolve();
+    if (lfWait) return lfWait;
+    lfWait = new Promise((ok, no) => {
+      // 그림 규칙(css)과 코드(js)가 둘 다 와야 이름표 자리가 맞아요
+      let n = 0; const one = () => { if (++n === 2) ok(); };
+      const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; c.onload = one; c.onerror = one; document.head.appendChild(c);
+      const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; s.onload = one; s.onerror = () => { lfWait = null; no(); }; document.head.appendChild(s);
+    });
+    return lfWait;
+  }
+  function initRoute() {
+    const box = $("rmap"); if (!box) return;
+    leaflet().then(() => {
+      if (!document.body.contains(box)) return;
+      box.innerHTML = "";
+      if (rmap) { try { rmap.remove(); } catch (e) { /* 이미 지워졌어요 */ } }
+      const R = D.route, pl = R.places, far = R.far || [];
+      rmap = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false, tap: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(rmap);
+      const sel = rday === "all" ? R.days.map((_, i) => i) : [Number(rday)];
+      const shown = {}, fit = [];
+      sel.forEach((i) => {
+        const d = R.days[i], pts = d.path.map((k) => pl[k]).filter(Boolean).map((p) => [p[0], p[1]]);
+        L.polyline(pts, { color: d.color, weight: 4, opacity: 0.85, dashArray: rday === "all" ? "8 6" : null }).addTo(rmap);
+        d.path.forEach((k, n) => {
+          const p = pl[k]; if (!p) return;
+          if (far.indexOf(k) < 0 || rday !== "all") fit.push([p[0], p[1]]);
+          (shown[k] = shown[k] || { c: d.color, steps: [] }).steps.push(d.label + " " + (n + 1) + "번째");
+        });
+      });
+      (R.extra || []).forEach((x) => { const p = pl[x.id]; if (p) { shown[x.id] = { c: "#8a94a3", steps: [x.note || ""], gray: 1 }; fit.push([p[0], p[1]]); } });
+      Object.keys(shown).forEach((k) => {
+        const p = pl[k], o = shown[k];
+        const mk = L.circleMarker([p[0], p[1]], { radius: o.gray ? 6 : 8, color: "#fff", weight: 2, fillColor: o.c, fillOpacity: 1 }).addTo(rmap);
+        // 전체 보기에서는 붙어 있는 곳(p[4])의 이름표를 숨겨요. 그날만 보면 다 보여요.
+        if (!(p[4] && rday === "all")) mk.bindTooltip(esc(p[2]), { permanent: true, direction: p[3] || "right", offset: [p[3] === "left" ? -8 : p[3] === "right" ? 8 : 0, p[3] === "top" ? -8 : p[3] === "bottom" ? 8 : 0], className: "rtip" + (o.gray ? " gray" : "") });
+        mk.bindPopup(`<b>${esc(p[2])}</b><br>${o.steps.map(esc).join("<br>")}`);
+      });
+      if (fit.length) rmap.fitBounds(fit, { padding: [36, 36] });
+    }).catch(() => { box.innerHTML = `<p class="empty">지도를 못 불러왔어요. 아래 목록을 봐 주세요.</p>`; });
+  }
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-rday]"); if (!b) return;
+    rday = b.dataset.rday;
+    document.querySelectorAll("#rchips [data-rday]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.rday === rday)));
+    initRoute();
+  });
 
   // 한눈에: 큰 사진을 옆으로 넘기며 "이런 곳이고, 이런 걸 보고, 이런 걸 먹는구나" 감 잡기
   function vIntro() {
@@ -417,7 +482,7 @@
   // ---------- 자료 불러오기 ----------
   let loadFail = false;
   window.TRIPS = window.TRIPS || {};
-  function start() { D = window.TRIPS[ID] || null; loadFail = !D; if (D && !P.name) P.name = D.name || ID; render(true); }
+  function start() { D = window.TRIPS[ID] || null; loadFail = !D; if (D && !P.name) P.name = D.name || ID; if (D && D.route) ui.sub.way = "route"; render(true); }
   if (!ID) { loadFail = true; render(); }
   else {
     render();

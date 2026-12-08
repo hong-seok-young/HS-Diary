@@ -633,3 +633,15 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .ic-tl { margin: 4px 0 0; font-family: var(--d); font-weight: 400; font-size: 22px; line-height: 1.25; color: var(--ink); }
 .ic-p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
 .ic-go button { color: var(--ice); border-color: var(--ice-soft); }
+
+/* 동선 지도 */
+.rchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.rchips button{font:600 13px var(--f);padding:7px 12px;border-radius:999px;border:1.5px solid var(--rc,var(--ice));background:var(--card);color:var(--ink);cursor:pointer}
+.rchips button[aria-pressed="true"]{background:var(--rc,var(--ice));color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--rc,var(--ice)) 30%,transparent)}
+.rmap{height:min(58vh,460px);border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--ice-soft);position:relative;z-index:0}
+.rmap .empty{padding:40px 10px}
+.rdot{width:14px!important;height:14px!important;min-width:14px;border-radius:50%;padding:0!important;margin-top:4px}
+.rdot.gray{background:#8a94a3}
+.leaflet-tooltip.rtip{font:700 12px var(--f);padding:2px 6px;border-radius:6px;border:0;background:rgba(15,28,46,.86);color:#fff;box-shadow:none}
+.leaflet-tooltip.rtip.gray{background:rgba(110,118,130,.86)}
+.leaflet-tooltip.rtip::before{display:none}
