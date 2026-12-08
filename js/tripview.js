@@ -200,15 +200,20 @@
           (shown[k] = shown[k] || { c: d.color, steps: [] }).steps.push(d.label + " " + (n + 1) + "번째");
         });
       });
-      (R.extra || []).forEach((x) => { const p = pl[x.id]; if (p) { shown[x.id] = { c: "#8a94a3", steps: [x.note || ""], gray: 1 }; fit.push([p[0], p[1]]); } });
+      // 회색 점(선택지)은 전체 보기, 또는 x.day 날짜를 볼 때만 보여요. 그날 보기에서는 지도 범위를 넓히지 않아요.
+      (R.extra || []).forEach((x) => { const p = pl[x.id]; if (!p || shown[x.id]) return; if (rday !== "all" && String(x.day) !== rday) return; shown[x.id] = { c: "#8a94a3", steps: [x.note || ""], gray: 1 }; if (rday === "all") fit.push([p[0], p[1]]); });
       Object.keys(shown).forEach((k) => {
         const p = pl[k], o = shown[k];
         const mk = L.circleMarker([p[0], p[1]], { radius: o.gray ? 6 : 8, color: "#fff", weight: 2, fillColor: o.c, fillOpacity: 1 }).addTo(rmap);
         // 전체 보기에서는 붙어 있는 곳(p[4])의 이름표를 숨겨요. 그날만 보면 다 보여요.
-        if (!(p[4] && rday === "all")) mk.bindTooltip(esc(p[2]), { permanent: true, direction: p[3] || "right", offset: [p[3] === "left" ? -8 : p[3] === "right" ? 8 : 0, p[3] === "top" ? -8 : p[3] === "bottom" ? 8 : 0], className: "rtip" + (o.gray ? " gray" : "") });
+        // p[5]: 전체 보기에서만 쓰는 이름표 방향(겹칠 때)
+        const dir = (rday === "all" && p[5]) || p[3] || "right";
+        if (!(p[4] && rday === "all")) mk.bindTooltip(esc(p[2]), { permanent: true, direction: dir, offset: [dir === "left" ? -8 : dir === "right" ? 8 : 0, dir === "top" ? -8 : dir === "bottom" ? 8 : 0], className: "rtip" + (o.gray ? " gray" : "") });
         mk.bindPopup(`<b>${esc(p[2])}</b><br>${o.steps.map(esc).join("<br>")}`);
       });
-      if (fit.length) rmap.fitBounds(fit, { padding: [36, 36] });
+      // 멀리 있는 곳(서울)이 없는 날은 옆 여백을 넓혀서 이름표가 안 잘리게 해요.
+      const wide = !Object.keys(shown).some((k) => far.indexOf(k) >= 0);
+      if (fit.length) rmap.fitBounds(fit, { padding: [wide ? 100 : 56, 36] });
     }).catch(() => { box.innerHTML = `<p class="empty">지도를 못 불러왔어요. 아래 목록을 봐 주세요.</p>`; });
   }
   document.addEventListener("click", (ev) => {
