@@ -1,6 +1,6 @@
 // 서비스 워커: 홈 화면 앱으로 설치할 수 있게 하고, 인터넷이 없을 때는 마지막으로 본 화면을 보여 줘요.
 // 항상 인터넷에서 먼저 받아 오기 때문에 새로 배포한 내용이 바로 보여요.
-const CACHE = "hsd-v91";
+const CACHE = "hsd-v92";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
@@ -18,7 +18,8 @@ self.addEventListener("fetch", (e) => {
   // 깃 저장소(API, 사진)로 가는 요청은 건드리지 않아요.
   if (url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    // 폰에 남은 옛 파일 말고 늘 새 파일인지 확인해요
+    fetch(req.mode === "navigate" ? req : new Request(req, { cache: "no-cache" }))
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

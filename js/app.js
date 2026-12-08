@@ -2128,6 +2128,22 @@
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+      // 새 버전이 올라오면 바로 바꿔요: 앱을 다시 열 때(뒤에 있다가 돌아올 때 포함) 새 버전이 있는지 보고,
+      // 새 버전으로 바뀌면 쓰던 게 없을 때 화면을 새로 불러요.
+      const hadCtrl = !!navigator.serviceWorker.controller;
+      let swReload = false;
+      const busy = () => { const a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && a.value); };
+      const doReload = () => { if (!swReload) return; if (busy() || document.visibilityState !== "visible") return; swReload = false; location.reload(); };
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadCtrl) return; swReload = true; doReload(); });
+      let lastCheck = 0;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return;
+        doReload();
+        if (Date.now() - lastCheck < 60000) return;
+        lastCheck = Date.now();
+        navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+      });
+      document.addEventListener("focusout", () => setTimeout(doReload, 300));
     }
     if (standalone) return;
 
