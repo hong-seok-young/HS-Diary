@@ -31,7 +31,10 @@
       .sort((a, b) => (a.date < b.date ? -1 : 1));
   }
   // 따로 만든 누리집으로 이미 계획을 다 짜 둔 여행
-  const FIXED = { sapporo: { from: "2026-12-03", to: "2026-12-06" } };
+  const FIXED = { sapporo: { from: "2026-12-03", to: "2026-12-06" }, gwtrip: { from: "2026-12-25", to: "2026-12-27" } };
+  // 핀 여러 개가 같은 여행 계획 하나를 열어요 (p.trip). 대관령·묵호 → gwtrip
+  const COMBO = { gwtrip: "대관령·묵호" };
+  const tid = (p) => (p && p.trip) || (p && p.id);
   function planOf(id) {
     const v = latest("tp:" + id + ":plan");
     const base = FIXED[id] || null; // 미리 짜 둔 여행이 있는 곳 (삿포로)
@@ -40,7 +43,7 @@
   }
   // 돌려주는 값: { st: "been" 가 봤어요 | "soon" 갈 거예요 | "none" 아직, when 날짜 글, recs 그곳 기록들, d 남은 날 }
   function state(p) {
-    const recs = records(p), mark = latest("mv:" + p.id), plan = planOf(p.id);
+    const recs = records(p), mark = latest("mv:" + tid(p)), plan = planOf(tid(p));
     const marked = mark && typeof mark === "object" && mark.v;
     if (plan.from && plan.to && today() > plan.to) return { st: "been", when: dots(plan.from), recs, plan };
     if (recs.length) return { st: "been", when: dots(recs[0].date), recs, plan };
@@ -50,7 +53,15 @@
   }
   // 자료를 아직 조사 중인 곳(wip)은 지도에 안 보여요
   const placesOf = (m) => G.places[m].filter((p) => !p.wip);
-  const find = (id) => G.places.korea.concat(G.places.world).find((p) => p.id === id) || null;
+  function find(id) {
+    const all = G.places.korea.concat(G.places.world);
+    const p = all.find((x) => x.id === id);
+    if (p) return p;
+    const ps = all.filter((x) => x.trip === id);
+    if (!ps.length) return null;
+    // 묶음 여행: 핀들의 이름표를 합쳐서 하나의 곳처럼
+    return Object.assign({}, ps[0], { id, name: COMBO[id] || ps[0].name, keys: [].concat.apply([], ps.map((x) => x.keys)), trip: "" });
+  }
 
   // ---------- 지도 그리기 ----------
   const PIN = { been: [".ooo.", "oRRRo", "oRWRo", "oRRRo", ".oRo.", "..o.."], soon: [".ooo.", "oYYYo", "oYWYo", "oYYYo", ".oYo.", "..o.."], none: [".ooo.", "oGGGo", "oGgGo", ".ooo."] };
@@ -284,7 +295,7 @@
     if (window.MORPH) MORPH($("mapList"), html); else $("mapList").innerHTML = html;
     draw();
   }
-  function open(id) { if (window.Trip && find(id)) Trip.open(find(id)); }
+  function open(id) { const p = find(id); if (window.Trip && p) Trip.open(p.trip ? find(p.trip) : p); }
   // 고르기: 처음 누르면 표시만, 같은 곳을 또 누르면 열기
   function pick(id, from) {
     if (id && id === sel) { open(id); return; }
