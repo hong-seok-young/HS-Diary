@@ -368,8 +368,8 @@
         const imgs = (x.imgs || []).map((u) => `<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`).join("");
         const ul = (arr, cls) => (arr && arr.length ? `<ul class="${cls}">${arr.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
         h += `<article class="pk${who.length ? " picked" : ""}${who.length === 2 ? " both" : ""}" id="pk-${esc(g.id)}-${esc(x.id)}">` +
-          `<div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${g.id === "boat" ? "🎣" : "🏨"}</div>`}</div>` +
-          (x.imgs && x.imgs.length > 1 ? `<div class="pkn">사진 ${x.imgs.length}장 · 옆으로 넘겨요</div>` : "") +
+          `<div class="pkwrap"><div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${g.id === "boat" ? "🎣" : "🏨"}</div>`}</div>` +
+          (x.imgs && x.imgs.length > 1 ? `<span class="pkcnt">1 / ${x.imgs.length}</span><span class="pknext" aria-hidden="true">›</span></div><div class="pkdots">${x.imgs.map((_, n) => `<button data-pkdot="${n}" aria-label="${n + 1}번째 사진"${n ? "" : ' class="on"'}></button>`).join("")}</div>` : "</div>") +
           `<div class="pkb"><div class="pkh"><b>${i + 1}. ${esc(x.name)}</b>${x.tag ? `<span class="pktag">${esc(x.tag)}</span>` : ""}${who.map((w) => `<span class="pkwho ${w}">${w === "him" ? "💙" : "💗"} ${WHO[w]}</span>`).join("")}</div>` +
           `<div class="pkm"><span class="pkscore">${esc(x.score)}${x.count ? ` <small>(${esc(x.count)})</small>` : ""}</span><span class="pkprice">${esc(x.price)}</span></div>` +
           (x.priceNote ? `<div class="pksub">${esc(x.priceNote)}</div>` : "") +
@@ -531,11 +531,27 @@
     const o = own(); if (o[kind].indexOf(v) < 0) o[kind].push(v); saveOwn(o); render();
   });
 
+  // 사진 띠를 넘기면 아래 점과 "몇 / 몇"을 맞춰요
+  function pkSync(el) {
+    const w = el.clientWidth || 1, n = el.querySelectorAll("img").length, i = Math.min(n - 1, Math.max(0, Math.round(el.scrollLeft / w)));
+    const wrap = el.parentNode, cnt = wrap.querySelector(".pkcnt"), nx = wrap.querySelector(".pknext"), dots = wrap.nextElementSibling;
+    if (cnt) cnt.textContent = `${i + 1} / ${n}`;
+    if (nx) nx.hidden = i >= n - 1;
+    if (dots && dots.classList.contains("pkdots")) dots.querySelectorAll("button").forEach((d, k) => d.classList.toggle("on", k === i));
+  }
+  document.addEventListener("scroll", (ev) => { const el = ev.target; if (el && el.dataset && el.dataset.pkimg) pkSync(el); }, true);
+  document.addEventListener("click", (ev) => {
+    const d = ev.target.closest("[data-pkdot]"), nx = ev.target.closest(".pknext");
+    if (!d && !nx) return;
+    const el = d ? d.parentNode.previousElementSibling.querySelector(".pkimgs") : nx.parentNode.querySelector(".pkimgs");
+    const i = d ? Number(d.dataset.pkdot) : Math.round(el.scrollLeft / el.clientWidth) + 1;
+    el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+  });
   function keepPkScroll(fn) {
     const y = scrollY, m = {};
     document.querySelectorAll("[data-pkimg]").forEach((el) => { m[el.dataset.pkimg] = el.scrollLeft; });
     fn(); scrollTo(0, y);
-    document.querySelectorAll("[data-pkimg]").forEach((el) => { if (m[el.dataset.pkimg]) el.scrollLeft = m[el.dataset.pkimg]; });
+    document.querySelectorAll("[data-pkimg]").forEach((el) => { if (m[el.dataset.pkimg]) { el.scrollLeft = m[el.dataset.pkimg]; pkSync(el); } });
   }
 
   // ---------- 자료 불러오기 ----------
