@@ -645,3 +645,42 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .leaflet-tooltip.rtip{font:700 12px var(--f);padding:2px 6px;border-radius:6px;border:0;background:rgba(15,28,46,.86);color:#fff;box-shadow:none}
 .leaflet-tooltip.rtip.gray{background:rgba(110,118,130,.86)}
 .leaflet-tooltip.rtip::before{display:none}
+
+/* 숙소·배 고르기 */
+.pksum{display:flex;flex-wrap:wrap;gap:6px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13.5px}
+.pksum.same{background:#fff0f5;border-color:#f5b8cd;color:#a3204f}
+.pk{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pk.picked{border-color:var(--ice);box-shadow:0 0 0 2px var(--ice-soft)}
+.pk.both{border-color:#e8507a;box-shadow:0 0 0 3px rgba(232,80,122,.18)}
+.pkimgs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:2px;background:var(--line);scrollbar-width:none;aspect-ratio:4/3;max-height:300px}
+.pkimgs::-webkit-scrollbar{display:none}
+.pkimgs img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;display:block}
+.pkimgs .ph{flex:1;display:grid;place-items:center;font-size:48px;background:var(--ice-soft)}
+.pkn{font-size:11.5px;color:var(--mut);padding:5px 14px 0}
+.pkb{padding:10px 14px 12px;display:grid;gap:6px}
+.pkh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pkh b{font-size:16px}
+.pktag{font-size:11px;font-weight:700;background:var(--lamp-soft);color:var(--lamp);border-radius:999px;padding:2px 8px}
+.pkwho{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--ice-soft);color:var(--ice)}
+.pkwho.her{background:#fff0f5;color:#c2185b}
+.pkm{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pkscore{font-weight:700;color:var(--ok);font-size:14px}
+.pkscore small{font-weight:400;color:var(--mut)}
+.pkprice{font-weight:700;font-size:15px;white-space:nowrap}
+.pksub{font-size:12px;color:var(--mut)}
+.pkline{font-size:13px;line-height:1.5}
+.pkgb ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:3px;font-size:13px;line-height:1.45}
+.pkgb ul li{padding-left:20px;position:relative}
+.pkgb ul.good li::before{content:"👍";position:absolute;left:0;font-size:12px}
+.pkgb ul.bad li::before{content:"👎";position:absolute;left:0;font-size:12px}
+.pkgb ul.bad{color:var(--mut)}
+.pksaid{display:grid;gap:4px}
+.pksaid q{display:block;font-size:12.5px;background:var(--snow);border-left:3px solid var(--line);border-radius:6px;padding:5px 9px;quotes:"“" "”"}
+.pkbtn{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pkbtn a,.pkbtn button{font-size:13px;font-weight:700;border-radius:999px;padding:7px 12px;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.pkbtn .pkgo{background:var(--ice);border-color:var(--ice);color:#fff;box-shadow:0 0 10px rgba(42,125,184,.35)}
+.pkbtn .pkgo.on{background:#e8507a;border-color:#e8507a;box-shadow:0 0 10px rgba(232,80,122,.4)}
+.pkbtn a.tel{color:var(--ok)}
+.pksrc{font-size:11px;color:var(--mut)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"] .pksum.same,:root[data-theme="auto"] .pkwho.her{background:#3a1626;color:#ff8fb3;border-color:#5a2338}}
+:root[data-theme="dark"] .pksum.same,:root[data-theme="dark"] .pkwho.her{background:#3a1626;color:#ff8fb3;border-color:#5a2338}

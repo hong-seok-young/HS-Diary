@@ -62,6 +62,15 @@
     S.setPair(key("star"), me(), mine);
     toast(on ? "찜을 뺐어요" : "찜했어요 · 같이 보여요");
   }
+  // 고르기: 숙소·배를 사람마다 하나씩 골라요 { stay: id, boat: id }
+  const WHO = { him: "석영", her: "예은" };
+  function picks() { const o = {}; ["him", "her"].forEach((w) => { const v = S.pair(key("pick"), w); o[w] = v && typeof v === "object" ? v : {}; }); return o; }
+  function togglePick(g, id) {
+    const v = Object.assign({}, S.pair(key("pick"), me()) || {});
+    if (v[g] === id) delete v[g]; else v[g] = id;
+    S.setPair(key("pick"), me(), v);
+    toast(v[g] === id ? "골랐어요 · 같이 보여요" : "고른 걸 뺐어요");
+  }
   // 체크: 항목마다 나중에 누른 쪽
   function checks() {
     const o = {};
@@ -118,7 +127,7 @@
     more.push(["when", "🗓️ 언제 갈까"], ["us", "💑 우리"]);
     return {
       day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
-      way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
+      way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat(D && D.picks ? [["pick", "🏨🎣 숙소·배 고르기"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
       check: [["todo", "✅ 할 일"], ["pack", "🎒 짐"]],
       more,
     };
@@ -146,7 +155,7 @@
     const sub = ui.sub[ui.view];
     const fn = {
       intro: vIntro, plan: vPlan, food: () => vCards("food"), shop: () => vCards("shop"), sight: () => vCards("sight"),
-      getting: vGetting, around: vAround, areas: vAreas, todo: () => vCheck("todo"), pack: () => vCheck("pack"),
+      getting: vGetting, around: vAround, areas: vAreas, pick: vPick, todo: () => vCheck("todo"), pack: () => vCheck("pack"),
       info: vInfo, say: vSay, cost: vCost, tel: vTel, when: vWhen, us: vUs, route: vRoute,
     }[sub];
     $("main").innerHTML = `<section class="view"><div class="sub${sub === "plan" ? " plan" : ""}${anim ? "" : " still"}" data-sub="${sub}">${D ? fn() : `<p class="empty">${loadFail ? "이곳 자료는 아직 준비 중이에요" : "불러오는 중…"}</p>`}</div></section>`;
@@ -343,6 +352,42 @@
     }).join("") + `</ul>`;
   }
   const vAround = () => ((D.around || []).length ? `<ul class="steps">${D.around.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="empty">아직 자료가 없어요</p>`);
+  // 숙소·배 고르기: 사진, 좋은 점·아쉬운 점, 후기, 둘이 고른 표시
+  function vPick() {
+    const K = D.picks, pk = picks(), mine = me();
+    let h = `<p class="hint">${esc(K.note || "")}</p>`;
+    K.groups.forEach((g) => {
+      const name = (id) => { const x = g.items.find((y) => y.id === id); return x ? x.name : ""; };
+      const a = pk.him[g.id], b = pk.her[g.id];
+      const same = a && a === b;
+      h += `<h3 class="sec">${esc(g.title)} <small>${g.items.length}곳</small></h3><p class="hint">${esc(g.sub || "")}</p>`;
+      h += `<div class="pksum${same ? " same" : ""}">${same ? `💞 둘 다 <b>${esc(name(a))}</b>` : `<span>💙 석영 <b>${a ? esc(name(a)) : "아직"}</b></span><span>💗 예은 <b>${b ? esc(name(b)) : "아직"}</b></span>`}</div>`;
+      g.items.forEach((x, i) => {
+        const who = ["him", "her"].filter((w) => pk[w][g.id] === x.id);
+        const on = pk[mine][g.id] === x.id;
+        const imgs = (x.imgs || []).map((u) => `<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`).join("");
+        const ul = (arr, cls) => (arr && arr.length ? `<ul class="${cls}">${arr.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
+        h += `<article class="pk${who.length ? " picked" : ""}${who.length === 2 ? " both" : ""}" id="pk-${esc(g.id)}-${esc(x.id)}">` +
+          `<div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${g.id === "boat" ? "🎣" : "🏨"}</div>`}</div>` +
+          (x.imgs && x.imgs.length > 1 ? `<div class="pkn">사진 ${x.imgs.length}장 · 옆으로 넘겨요</div>` : "") +
+          `<div class="pkb"><div class="pkh"><b>${i + 1}. ${esc(x.name)}</b>${x.tag ? `<span class="pktag">${esc(x.tag)}</span>` : ""}${who.map((w) => `<span class="pkwho ${w}">${w === "him" ? "💙" : "💗"} ${WHO[w]}</span>`).join("")}</div>` +
+          `<div class="pkm"><span class="pkscore">${esc(x.score)}${x.count ? ` <small>(${esc(x.count)})</small>` : ""}</span><span class="pkprice">${esc(x.price)}</span></div>` +
+          (x.priceNote ? `<div class="pksub">${esc(x.priceNote)}</div>` : "") +
+          `<div class="pkline">📍 ${esc(x.where || "")}</div>` +
+          (x.bbq ? `<div class="pkline">🔥 ${esc(x.bbq)}</div>` : "") +
+          (x.cancel ? `<div class="pkline">ℹ️ ${esc(x.cancel)}</div>` : "") +
+          `<div class="pkgb">${ul(x.good, "good")}${ul(x.bad, "bad")}</div>` +
+          (x.said && x.said.length ? `<div class="pksaid">${x.said.map((t) => `<q>${esc(t)}</q>`).join("")}</div>` : "") +
+          `<div class="pkbtn"><button class="pkgo${on ? " on" : ""}" data-pick="${esc(g.id + ":" + x.id)}">${on ? "✓ 내가 고른 곳" : "여기로!"}</button>` +
+          (x.tel ? `<a class="tel" href="${esc(telHref(x.tel))}">📞 전화</a>` : "") +
+          (x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${g.id === "stay" ? "예약 페이지" : "카카오맵"}</a>` : "") +
+          (x.map ? `<a class="lk" href="${esc(mapUrl(x.map))}" target="_blank" rel="noopener">지도</a>` : "") + `</div>` +
+          (x.tel2 ? `<div class="pksub">다른 번호: <a class="tel" href="${esc(telHref(x.tel2))}">${esc(x.tel2)}</a></div>` : "") +
+          (x.src ? `<div class="pksrc">사진·후기: ${esc(x.src)}</div>` : "") + `</div></article>`;
+      });
+    });
+    return h;
+  }
   const vAreas = () => ((D.areas || []).length ? `<ul class="gas">${D.areas.map((a) => `<li><span class="tg ic">🏨</span><div><b>${esc(a.name)}</b><span class="sn">${esc(a.desc || "")}</span></div></li>`).join("")}</ul>` : `<p class="empty">아직 자료가 없어요</p>`);
 
   // 체크: 할 일과 짐. 둘이 같이 체크해요.
@@ -443,6 +488,8 @@
     if (sg) { ui.sub[ui.view] = sg.dataset.sub; render(true); scrollTo(0, 0); return; }
     if (t.closest("#lb")) { $("lb").classList.remove("on"); return; }
     if (t.closest("[data-x]") || t.classList.contains("sh-bg")) { closeSheet(); return; }
+    const pkb = t.closest("[data-pick]");
+    if (pkb) { const [g, id] = pkb.dataset.pick.split(":"); togglePick(g, id); keepPkScroll(render); return; }
     const star = t.closest("[data-star]");
     if (star) { ev.preventDefault(); toggleStar(star.dataset.star); render(); if (sheetAt) $("shc").innerHTML = sheetHtml(sheetAt.kind, sheetAt.i); return; }
     if (t.closest(".ta a, a.tel, a.lk:not([data-nodate])")) return; // 지도, 전화, 출처는 그대로 열려요
@@ -484,6 +531,13 @@
     const o = own(); if (o[kind].indexOf(v) < 0) o[kind].push(v); saveOwn(o); render();
   });
 
+  function keepPkScroll(fn) {
+    const y = scrollY, m = {};
+    document.querySelectorAll("[data-pkimg]").forEach((el) => { m[el.dataset.pkimg] = el.scrollLeft; });
+    fn(); scrollTo(0, y);
+    document.querySelectorAll("[data-pkimg]").forEach((el) => { if (m[el.dataset.pkimg]) el.scrollLeft = m[el.dataset.pkimg]; });
+  }
+
   // ---------- 자료 불러오기 ----------
   let loadFail = false;
   window.TRIPS = window.TRIPS || {};
@@ -502,7 +556,7 @@
     refresh() {
       const a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "date") return;
-      const y = scrollY, ic = $("ic"), x = ic ? ic.scrollLeft : 0; render(); scrollTo(0, y);
+      const ic = $("ic"), x = ic ? ic.scrollLeft : 0; keepPkScroll(render);
       if (x && $("ic")) { $("ic").scrollLeft = x; $("ic").dispatchEvent(new Event("scroll")); }
       if (sheetAt) $("shc").innerHTML = sheetHtml(sheetAt.kind, sheetAt.i);
     },
