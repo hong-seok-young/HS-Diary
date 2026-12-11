@@ -409,7 +409,7 @@
           (x.said && x.said.length ? `<div class="pksaid">${x.said.map((t) => `<q>${esc(t)}</q>`).join("")}</div>` : "") +
           `<div class="pkbtn"><button class="pkgo${on ? " on" : ""}" data-pick="${esc(g.id + ":" + x.id)}">${on ? "✓ 내가 고른 곳" : "여기로!"}</button>` +
           (x.tel ? `<a class="tel" href="${esc(telHref(x.tel))}">📞 전화</a>` : "") +
-          (x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(g.link || (g.id === "stay" ? "예약 페이지" : "카카오맵"))}</a>` : "") +
+          (x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(/yanolja/.test(x.url) ? "야놀자에서 보기" : /yeogi/.test(x.url) ? "여기어때에서 보기" : g.link || (g.id === "stay" ? "예약 페이지" : "카카오맵"))}</a>` : "") +
           (x.map ? `<a class="lk" href="${esc(mapUrl(x.map))}" target="_blank" rel="noopener">지도</a>` : "") + `</div>` +
           (x.tel2 ? `<div class="pksub">다른 번호: <a class="tel" href="${esc(telHref(x.tel2))}">${esc(x.tel2)}</a></div>` : "") +
           (x.src ? `<div class="pksrc">사진·후기: ${esc(x.src)}</div>` : "") + `</div></article>`;
