@@ -62,7 +62,7 @@
     S.setPair(key("star"), me(), mine);
     toast(on ? "찜을 뺐어요" : "찜했어요 · 같이 보여요");
   }
-  // 고르기: 숙소·배를 사람마다 하나씩 골라요 { stay: id, boat: id }
+  // 고르기: 묶음(숙소, 배, 산행 코스 …)마다 사람마다 하나씩 골라요 { <묶음 id>: <고른 것 id> }
   const WHO = { him: "석영", her: "예은" };
   function picks() { const o = {}; ["him", "her"].forEach((w) => { const v = S.pair(key("pick"), w); o[w] = v && typeof v === "object" ? v : {}; }); return o; }
   function togglePick(g, id) {
@@ -127,7 +127,7 @@
     more.push(["when", "🗓️ 언제 갈까"], ["us", "💑 우리"]);
     return {
       day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
-      way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat(D && D.picks ? [["pick", "🏨🎣 숙소·배 고르기"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
+      way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat(D && D.picks ? [["pick", D.picks.label || "🏨🎣 숙소·배 고르기"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
       check: [["todo", "✅ 할 일"], ["pack", "🎒 짐"]],
       more,
     };
@@ -352,7 +352,7 @@
     }).join("") + `</ul>`;
   }
   const vAround = () => ((D.around || []).length ? `<ul class="steps">${D.around.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="empty">아직 자료가 없어요</p>`);
-  // 숙소·배 고르기: 사진, 좋은 점·아쉬운 점, 후기, 둘이 고른 표시
+  // 고르기 화면: 사진, 좋은 점·아쉬운 점, 후기, 둘이 고른 표시. 묶음마다 icon(사진 없을 때 그림), link(바깥 링크 이름)를 줄 수 있어요
   function vPick() {
     const K = D.picks, pk = picks(), mine = me();
     let h = `<p class="hint">${esc(K.note || "")}</p>`;
@@ -368,7 +368,7 @@
         const imgs = (x.imgs || []).map((u) => `<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`).join("");
         const ul = (arr, cls) => (arr && arr.length ? `<ul class="${cls}">${arr.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
         h += `<article class="pk${who.length ? " picked" : ""}${who.length === 2 ? " both" : ""}" id="pk-${esc(g.id)}-${esc(x.id)}">` +
-          `<div class="pkwrap"><div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${g.id === "boat" ? "🎣" : "🏨"}</div>`}</div>` +
+          `<div class="pkwrap"><div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${esc(g.icon || (g.id === "boat" ? "🎣" : "🏨"))}</div>`}</div>` +
           (x.imgs && x.imgs.length > 1 ? `<span class="pkcnt">1 / ${x.imgs.length}</span><span class="pknext" aria-hidden="true">›</span></div><div class="pkdots">${x.imgs.map((_, n) => `<button data-pkdot="${n}" aria-label="${n + 1}번째 사진"${n ? "" : ' class="on"'}></button>`).join("")}</div>` : "</div>") +
           `<div class="pkb"><div class="pkh"><b>${i + 1}. ${esc(x.name)}</b>${x.tag ? `<span class="pktag">${esc(x.tag)}</span>` : ""}${who.map((w) => `<span class="pkwho ${w}">${w === "him" ? "💙" : "💗"} ${WHO[w]}</span>`).join("")}</div>` +
           `<div class="pkm"><span class="pkscore">${esc(x.score)}${x.count ? ` <small>(${esc(x.count)})</small>` : ""}</span><span class="pkprice">${esc(x.price)}</span></div>` +
@@ -380,7 +380,7 @@
           (x.said && x.said.length ? `<div class="pksaid">${x.said.map((t) => `<q>${esc(t)}</q>`).join("")}</div>` : "") +
           `<div class="pkbtn"><button class="pkgo${on ? " on" : ""}" data-pick="${esc(g.id + ":" + x.id)}">${on ? "✓ 내가 고른 곳" : "여기로!"}</button>` +
           (x.tel ? `<a class="tel" href="${esc(telHref(x.tel))}">📞 전화</a>` : "") +
-          (x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${g.id === "stay" ? "예약 페이지" : "카카오맵"}</a>` : "") +
+          (x.url ? `<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(g.link || (g.id === "stay" ? "예약 페이지" : "카카오맵"))}</a>` : "") +
           (x.map ? `<a class="lk" href="${esc(mapUrl(x.map))}" target="_blank" rel="noopener">지도</a>` : "") + `</div>` +
           (x.tel2 ? `<div class="pksub">다른 번호: <a class="tel" href="${esc(telHref(x.tel2))}">${esc(x.tel2)}</a></div>` : "") +
           (x.src ? `<div class="pksrc">사진·후기: ${esc(x.src)}</div>` : "") + `</div></article>`;
