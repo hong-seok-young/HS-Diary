@@ -32,6 +32,29 @@
   const P = (H && H.MapView.find(ID)) || { id: ID, name: "", cc: "", keys: [] };
   const key = (k) => `tp:${ID}:${k}`;
   let D = null;
+  // 안(A안·B안 …): 자료에 variants 가 있으면 머리에 전환 단추가 떠요.
+  // 항목에 v: "A" 처럼 적어 두면 그 안을 골랐을 때만 보이고, v 가 없으면 늘 보여요.
+  // 글로만 된 목록(할 일, 짐, 다니기)은 "A안: …" 처럼 시작하는 줄을 그 안의 것으로 봐요.
+  // D0 = 받아 온 자료 그대로, D = 고른 안으로 거른 자료. 고른 안은 이 폰에만 기억해요.
+  let D0 = null, vsel = "";
+  const VKEY = "variant." + ID;
+  function applyVariant() {
+    D = D0;
+    const vs = D0 && D0.variants;
+    if (!vs || !vs.length || !vsel) return;
+    const keep = (x) => {
+      if (typeof x === "string") { const m = /^([A-Z])안/.exec(x.trim()); return !m || m[1] === vsel; }
+      return !x || !x.v || x.v === vsel;
+    };
+    const f = (a) => (Array.isArray(a) ? a.filter(keep) : a);
+    const o = Object.assign({}, D0);
+    ["sights", "food", "shop", "cost", "info", "getting", "areas", "phones", "around", "todo", "pack", "courses"].forEach((k) => { if (D0[k]) o[k] = f(D0[k]); });
+    if (D0.route) o.route = Object.assign({}, D0.route, { days: f(D0.route.days), extra: f(D0.route.extra || []) });
+    if (D0.picks) o.picks = Object.assign({}, D0.picks, { groups: f(D0.picks.groups) });
+    const cur = vs.find((x) => x.id === vsel);
+    if (cur) ["tagline", "best", "stay"].forEach((k) => { if (cur[k]) o[k] = cur[k]; });
+    D = o;
+  }
 
   function plan() {
     if (H) return H.MapView.planOf(ID);
@@ -139,6 +162,11 @@
     $("ttl").textContent = P.name ? `${P.name} 여행` : "여행";
     document.title = `${P.name} 여행`;
     $("sub").textContent = p.from ? `${dots(p.from)}${p.to && p.to !== p.from ? " – " + dots(p.to).slice(5) : ""}` : (D && D.tagline) || "";
+    const vs = (D0 && D0.variants) || [];
+    let vw = $("vsw");
+    // 예전 trip.html 이 남아 있는 폰에서도 단추가 뜨게, 자리가 없으면 만들어요
+    if (!vw && vs.length) { vw = document.createElement("nav"); vw.className = "vsw"; vw.id = "vsw"; $("seg").parentNode.insertBefore(vw, $("seg")); }
+    if (vw) vw.innerHTML = vs.length ? vs.map((x) => `<button data-var="${esc(x.id)}" aria-pressed="${vsel === x.id}">${esc(x.label)}</button>`).join("") + `<button data-var="" aria-pressed="${!vsel}">전체</button>` : "";
     const dd = $("dday");
     dd.className = "dday" + (st.st === "soon" ? "" : " dim");
     dd.textContent = st.st === "soon" ? st.when : st.st === "been" ? "가 봤어요" : "";
@@ -499,6 +527,8 @@
     if (hero) { openPhoto(hero.dataset.lb, hero.dataset.cap); return; }
     const go = t.closest("[data-go]");
     if (go) { ui.sub.day = go.dataset.go; render(true); scrollTo(0, 0); return; }
+    const vb = t.closest("[data-var]");
+    if (vb) { vsel = vb.dataset.var; LS.set(VKEY, vsel); ui.course = 0; ui.day = 0; rday = "all"; applyVariant(); render(true); scrollTo(0, 0); return; }
     const cr = t.closest("[data-course]");
     if (cr) { ui.course = Number(cr.dataset.course); ui.day = 0; render(); return; }
     const dy = t.closest("[data-day]");
@@ -557,7 +587,11 @@
   // ---------- 자료 불러오기 ----------
   let loadFail = false;
   window.TRIPS = window.TRIPS || {};
-  function start() { D = window.TRIPS[ID] || null; loadFail = !D; if (D && !P.name) P.name = D.name || ID; if (D && D.route) ui.sub.way = "route"; render(true); }
+  function start() {
+    D0 = window.TRIPS[ID] || null;
+    const vs = (D0 && D0.variants) || [], saved = LS.get(VKEY);
+    vsel = vs.length ? (saved === "" || vs.some((x) => x.id === saved) ? saved : vs[0].id) : "";
+    applyVariant(); loadFail = !D; if (D && !P.name) P.name = D.name || ID; if (D && D.route) ui.sub.way = "route"; render(true); }
   if (!ID) { loadFail = true; render(); }
   else {
     render();
