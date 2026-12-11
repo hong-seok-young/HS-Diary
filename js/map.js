@@ -32,8 +32,8 @@
   }
   // 따로 만든 누리집으로 이미 계획을 다 짜 둔 여행
   const FIXED = { sapporo: { from: "2026-12-03", to: "2026-12-06" }, gwtrip: { from: "2026-12-25", to: "2026-12-27" } };
-  // 핀 여러 개가 같은 여행 계획 하나를 열어요 (p.trip). 대관령·태백산 → gwtrip
-  const COMBO = { gwtrip: "대관령·태백산" };
+  // 핀 여러 개가 같은 여행 계획 하나를 열어요 (p.trip). 대관령 설산 → gwtrip
+  const COMBO = { gwtrip: "대관령 설산" };
   const tid = (p) => (p && p.trip) || (p && p.id);
   function planOf(id) {
     const v = latest("tp:" + id + ":plan");
