@@ -699,3 +699,6 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .shgal{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px;scrollbar-width:none;scroll-snap-type:x proximity}
 .shgal::-webkit-scrollbar{display:none}
 .shgal img{flex:0 0 auto;width:62%;max-width:300px;height:150px;object-fit:cover;border-radius:12px;scroll-snap-align:start;background:var(--line)}
+/* 글 안의 바깥 링크 단추 (실시간 영상 등) */
+.infolk{display:inline-block;margin-top:8px;padding:7px 12px;border-radius:10px;background:var(--night);color:#fff!important;font-size:13px;font-weight:700;text-decoration:none}
+.shlinks{margin:8px 0 2px}

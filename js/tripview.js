@@ -442,7 +442,7 @@
   }
 
   // 더보기
-  const vInfo = () => `<p class="hint">입국 규정과 요금은 자주 바뀌어요. 가기 전에 꼭 다시 확인해요.</p><ul class="steps info">${(D.info || []).map((x) => `<li><b>${esc(x.title)}</b>${esc(x.text || "")}</li>`).join("")}</ul>`;
+  const vInfo = () => `<p class="hint">입국 규정과 요금은 자주 바뀌어요. 가기 전에 꼭 다시 확인해요.</p><ul class="steps info">${(D.info || []).map((x) => `<li><b>${esc(x.title)}</b>${esc(x.text || "")}${x.url ? `<a class="lk infolk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.urlLabel || "열기")} ↗</a>` : ""}</li>`).join("")}</ul>`;
   const vSay = () => `<div class="jpl">${(D.phrases || []).map((x) => `<div class="jp"><b>${esc(x.local || "")}</b>${x.say ? `<i>${esc(x.say)}</i>` : ""}<span>${esc(x.ko || "")}</span><button data-cp="${esc(x.local || "")}">복사</button></div>`).join("")}</div>`;
   function vCost() {
     const c = D.cost || [], sum = c.reduce((s, x) => s + (Number(x.won) || 0), 0), max = Math.max(1, ...c.map((x) => Number(x.won) || 0));
@@ -485,6 +485,7 @@
       (x.imgs && x.imgs.length ? `<div class="shgal">${x.imgs.map((u) => `<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(wimg(u, 500))}" data-ph="${esc(u)}" data-cap="${esc(x.name)}" onerror="this.remove()">`).join("")}</div>` : "") +
       `<div class="strow"><button class="${on ? "on" : ""}" data-star="${esc(x.name)}">${on ? "★ 찜함 (같이 보임)" : "☆ 찜하기"}</button></div>` +
       (rows.length ? `<div class="kv2">${rows.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join("")}</div>` : "") +
+      ((x.links || []).length ? `<div class="shlinks">${x.links.map((l) => `<a class="lk infolk" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div>` : "") +
       (x.todo && x.todo.length ? `<ul class="todo">${x.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "") +
       `<div class="ta"><a class="map" href="${esc(mapUrl(x.map || x.name))}" target="_blank" rel="noopener">${abroad() ? "구글 지도 열기" : "네이버 지도 열기"}</a>${x.phone ? `<a class="tel" href="${esc(telHref(x.phone))}">📞 ${esc(x.phone)}</a>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener">알아본 곳 ↗</a>` : ""}</div>` +
       `<div class="cr">시간과 값은 바뀔 수 있어요 · 조사한 날 ${esc(dots(D.checked || ""))}</div></div>`;
