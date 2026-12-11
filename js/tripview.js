@@ -107,7 +107,8 @@
   // ---------- 작은 도구 ----------
   const abroad = () => !!P.cc;
   const mapUrl = (q) => (abroad() ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : "https://map.naver.com/p/search/" + encodeURIComponent(q));
-  const wimg = (f, w) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=${w || 500}`;
+  // 사진: 위키미디어 공용 파일 이름이면 그 주소로 바꾸고, 이미 주소(http…)면 그대로 써요
+  const wimg = (f, w) => (/^https?:\/\//.test(f) ? f : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=${w || 500}`);
   const won = (n) => Number(n || 0).toLocaleString("ko-KR");
   const telHref = (t) => "tel:" + String(t).replace(/[^0-9+]/g, "");
   const WD = ["일", "월", "화", "수", "목", "금", "토"];
@@ -393,7 +394,7 @@
       g.items.forEach((x, i) => {
         const who = ["him", "her"].filter((w) => pk[w][g.id] === x.id);
         const on = pk[mine][g.id] === x.id;
-        const imgs = (x.imgs || []).map((u) => `<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`).join("");
+        const imgs = (x.imgs || []).map((u) => `<img src="${esc(u)}" data-ph="${esc(u)}" data-cap="${esc(x.name)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`).join("");
         const ul = (arr, cls) => (arr && arr.length ? `<ul class="${cls}">${arr.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
         h += `<article class="pk${who.length ? " picked" : ""}${who.length === 2 ? " both" : ""}" id="pk-${esc(g.id)}-${esc(x.id)}">` +
           `<div class="pkwrap"><div class="pkimgs" data-pkimg="${esc(g.id + ":" + x.id)}">${imgs || `<div class="ph">${esc(g.icon || (g.id === "boat" ? "🎣" : "🏨"))}</div>`}</div>` +
@@ -481,6 +482,7 @@
     if (x.area) rows.push(["📍", x.area]);
     if (x.tip) rows.push(["💡", x.tip]);
     return `<div class="sh-img">${pic}<button class="x" data-x aria-label="닫기">✕</button></div><div class="sh-b"><h4>${esc(x.name)}<span class="mi loc">${esc(tagOf(kind, x))}</span></h4><div class="fj">${esc(kind === "sight" ? x.desc || "" : x.what || "")}</div>` +
+      (x.imgs && x.imgs.length ? `<div class="shgal">${x.imgs.map((u) => `<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(wimg(u, 500))}" data-ph="${esc(u)}" data-cap="${esc(x.name)}" onerror="this.remove()">`).join("")}</div>` : "") +
       `<div class="strow"><button class="${on ? "on" : ""}" data-star="${esc(x.name)}">${on ? "★ 찜함 (같이 보임)" : "☆ 찜하기"}</button></div>` +
       (rows.length ? `<div class="kv2">${rows.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join("")}</div>` : "") +
       (x.todo && x.todo.length ? `<ul class="todo">${x.todo.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "") +
@@ -523,6 +525,8 @@
     if (t.closest(".ta a, a.tel, a.lk:not([data-nodate])")) return; // 지도, 전화, 출처는 그대로 열려요
     const op = t.closest("[data-open]");
     if (op) { const [k, i] = op.dataset.open.split(":"); openSheet(k, Number(i)); return; }
+    const ph = t.closest("[data-ph]");
+    if (ph) { openPhoto(ph.dataset.ph, ph.dataset.cap); return; }
     const hero = t.closest(".hero[data-lb]");
     if (hero) { openPhoto(hero.dataset.lb, hero.dataset.cap); return; }
     const go = t.closest("[data-go]");
