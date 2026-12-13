@@ -150,9 +150,9 @@
     if (D && D.phones && D.phones.length) more.push(["tel", "☎️ 연락처"]);
     more.push(["when", "🗓️ 언제 갈까"], ["us", "💑 우리"]);
     return {
-      day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"], ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]],
+      day: [["intro", "✨ 한눈에"], ["plan", "📅 일정"]].concat(D && D.packGroups ? [["pack", "🎒 준비물"]] : []).concat([ ["food", "🍽️ 맛집"], ["shop", "🛍️ 쇼핑"], ["sight", "📍 볼거리"]]),
       way: (D && D.route ? [["route", "🗺️ 동선 지도"]] : []).concat(D && D.picks ? [["pick", D.picks.label || "🏨🎣 숙소·배 고르기"]] : []).concat([["getting", abroad() ? "✈️ 가는 법" : "🚄 가는 법"], ["around", "🚌 다니기"], ["areas", "🏨 숙소 동네"]]),
-      check: [["todo", "✅ 할 일"], ["pack", "🎒 짐"]],
+      check: [["todo", "✅ 할 일"], ["pack", "🎒 준비물"]],
       more,
     };
   }
@@ -427,14 +427,19 @@
   function vCheck(kind) {
     const ck = checks(), o = own();
     const baseList = abroad() && kind === "pack" ? ["여권 (남은 기간 6개월 넘게)"].concat(BASE.pack.slice(1)) : BASE[kind];
-    const blocks = [["📌 이곳에서 챙길 것", (D[kind] || []).map((t) => ({ t })), false], ["🧩 기본", baseList.map((t) => ({ t })), false], ["✍️ 우리가 더한 것", o[kind].map((t) => ({ t })), true]];
+    // 준비물을 묶음으로 나눠 둔 여행(packGroups)은 묶음마다 보여 주고, 기본 목록은 겹치니 빼요
+    const grouped = kind === "pack" && Array.isArray(D.packGroups) && D.packGroups.length;
+    const blocks = (grouped
+      ? D.packGroups.map((g) => [g.title, (g.items || []).map((t) => ({ t })), false, g.note || ""])
+      : [["📌 이곳에서 챙길 것", (D[kind] || []).map((t) => ({ t })), false], ["🧩 기본", baseList.map((t) => ({ t })), false]]
+    ).concat([["✍️ 우리가 더한 것", o[kind].map((t) => ({ t })), true]]);
     const all = blocks.reduce((a, b) => a.concat(b[1]), []);
     const isOn = (t) => !!(ck[kind + ":" + t] && ck[kind + ":" + t][0]);
     const done = all.filter((x) => isOn(x.t)).length, total = all.length || 1;
-    let h = `<div class="ring-wrap"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"></circle><circle cx="18" cy="18" r="15.5" class="fg" style="stroke-dashoffset:${(97.4 * (1 - done / total)).toFixed(1)}"></circle></svg><div><b>${done}/${all.length}</b><span>${kind === "todo" ? "할 일" : "짐"} · 둘이 같이 체크해요</span></div></div>`;
-    blocks.forEach(([title, items, mine]) => {
+    let h = `<div class="ring-wrap"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"></circle><circle cx="18" cy="18" r="15.5" class="fg" style="stroke-dashoffset:${(97.4 * (1 - done / total)).toFixed(1)}"></circle></svg><div><b>${done}/${all.length}</b><span>${kind === "todo" ? "할 일" : "준비물"} · 둘이 같이 체크해요</span></div></div>`;
+    blocks.forEach(([title, items, mine, note]) => {
       if (!items.length && !mine) return;
-      h += `<h3 class="sec">${title}</h3>`;
+      h += `<h3 class="sec">${esc(title)}</h3>` + (note ? `<p class="hint">${esc(note)}</p>` : "");
       if (items.length) h += `<ul class="checks">${items.map((x) => `<li${mine ? ` class="own"` : ""}><label><input type="checkbox" data-ck="${esc(kind + ":" + x.t)}"${isOn(x.t) ? " checked" : ""}><span>${esc(x.t)}</span></label>${mine ? `<button class="del" data-del="${kind}" data-t="${esc(x.t)}" aria-label="빼기">×</button>` : ""}</li>`).join("")}</ul>`;
       if (mine) h += `<form class="addrow" data-add="${kind}"><input type="text" maxlength="40" placeholder="${kind === "todo" ? "할 일 더하기" : "챙길 것 더하기"}" autocomplete="off"><button type="submit">더하기</button></form>`;
     });
