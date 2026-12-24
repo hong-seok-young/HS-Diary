@@ -43,7 +43,7 @@
 
   // ---------- 지평선 마을 ----------
   const WALL = ["#9b3f37", "#6e4b3a", "#2f5f4c", "#3d4f80", "#8a5a2b", "#a14a62"];
-  function house(x0, base, w, wh, rr, color) {
+  function house(x0, base, w, wh, rr, color, lr) {
     // 벽
     let b = px(x0, base - wh, color, w, wh);
     // 벽 그늘 (오른쪽 한 줄)
@@ -64,7 +64,7 @@
     const door = x0 + Math.floor(w / 2) - 1;
     for (let x = x0 + 1; x < x0 + w - 2; x += 3) {
       if (Math.abs(x - door) < 2) continue;
-      const lit = rr() < 0.85;
+      const lit = (lr || rr)() < 0.85;
       b += px(x, base - wh + 2, lit ? "#ffd978" : "#2b2f4a", 2, 2) + (lit ? px(x, base - wh + 2, "#fff3c4") : "");
     }
     b += px(door, base - 3, "#4a2d22", 2, 3) + px(door - 1, base - 4, "#3f8a4f", 4, 1); // 문 + 화환
@@ -80,13 +80,14 @@
     b += px(x, base - 1, "#4a2d22", 1, 1) + px(x, base - h - 1, "#ffffff");
     return b;
   }
+  let villageSeed = 5;
   function village() {
     const W = Math.ceil(scene.clientWidth / C), H = 24, base = H;
-    const r = rnd(5); let b = "", x = -2, k = 0;
+    const r = rnd(5), lr = rnd(villageSeed); let b = "", x = -2, k = 0;
     while (x < W) {
       if (r() < 0.32) { b += pine(x + 2, base, 6 + Math.floor(r() * 5)); x += 5; continue; }
       const w = 7 + Math.floor(r() * 6), wh = 5 + Math.floor(r() * 4);
-      b += house(x + 1, base, w, wh, r, WALL[k++ % WALL.length]);
+      b += house(x + 1, base, w, wh, r, WALL[k++ % WALL.length], lr);
       x += w + 2 + Math.floor(r() * 2);
     }
     layer("xm-village", scene.querySelector("#home") || scene.querySelector(".sc-hills")).innerHTML = svg(W, H, b);
@@ -194,6 +195,8 @@
     stars(); village(); front(); santa();
   }
   draw();
+  // js/joy.js 가 마을 불빛을 바꿀 때 불러요
+  window.XmasScene = { relight() { villageSeed = 5 + Math.floor(Math.random() * 900); village(); } };
   let rt = 0;
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(draw, 120); }).observe(scene);
   else addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(draw, 120); });
