@@ -24,6 +24,7 @@
   window.XMAS = { on };
   if (!on) return;
   root.classList.add("xmas");
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#121a36");
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- 도트 전구 줄 (장면 맨 위) ----------
@@ -47,6 +48,8 @@
       }
     }
     el.innerHTML = `<svg width="${W * P}" height="${9 * P}" viewBox="0 0 ${W} 9" shape-rendering="crispEdges">${r}</svg>`;
+    // 양 끝에 양말 두 짝 (석영 파랑, 예은 빨강)
+    if (window.PIXEL) el.innerHTML += `<span class="sock l">${PIXEL.sprite("sockB", 2)}</span><span class="sock r">${PIXEL.sprite("sock", 2)}</span>`;
   }
 
   // ---------- 도트 눈 (화면 뒤) ----------
@@ -75,7 +78,7 @@
         if (f.y > H + 4) Object.assign(f, mk(-4));
         // 칸에 맞춰 찍어야 도트처럼 또렷해요
         const x = Math.round((f.x + Math.sin(f.ph) * f.sw) / 2) * 2, y = Math.round(f.y / 2) * 2;
-        cx.fillStyle = "rgba(196,170,135,.55)"; cx.fillRect(x + 1, y + 1, f.s, f.s);
+        cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillRect(x + 1, y + 1, f.s, f.s);
         cx.fillStyle = "#ffffff"; cx.fillRect(x, y, f.s, f.s);
       }
     }

@@ -465,12 +465,13 @@
         if (sp.key === "newyear") hat = { him: "partyHat", her: "partyHat" };
       }
       if (sp.key === "monthly") html += prop("balloonP", 3, `${L(-90)};bottom:26px`, "balloon");
-      if (sp.key === "xmas") { hat = { him: "santaHat", her: "santaHat" }; back += prop("xtree", 3, `${L(-120)};bottom:16px`); }
+      if (sp.key === "xmas") { hat = { him: "santaHat", her: "santaHat" }; if (!(window.XMAS && window.XMAS.on)) back += prop("xtree", 3, `${L(-120)};bottom:16px`); }
       if (sp.key === "halloween") back += prop("pumpkin", 3, `${L(62)};bottom:10px`);
       if (["valentine", "white", "pepero"].includes(sp.key)) back += prop("gift", 3, `${L(60)};bottom:10px`);
     });
-    // 12월 크리스마스 꾸밈 (js/xmas.js): 24·25일이 아니어도 트리는 세워 둬요
-    if (window.XMAS && window.XMAS.on && !S.specials.some((sp) => sp.key === "xmas")) back += prop("xtree", 3, `${L(-120)};bottom:16px`);
+    // 12월 크리스마스 꾸밈: 밤 마을·큰 트리·산타 썰매는 js/xmas-scene.js 가 그려요.
+    // 여기서는 산타 모자만 씌워요 (자거나 잘 준비할 때는 잠옷 모자 그대로)
+    if (window.XMAS && window.XMAS.on && a !== "sleep" && a !== "bedtime") hat = { him: "santaHat", her: "santaHat" };
     ["him", "her"].forEach((who) => {
       const el = $(who === "him" ? "topHim" : "topHer");
       el.innerHTML = hat[who] ? PIXEL.sprite(hat[who], 3) : "";

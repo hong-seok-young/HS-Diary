@@ -927,6 +927,43 @@
         "...TTT...",
       ],
     },
+    // ---- 크리스마스 (12월 꾸밈, js/xmas.js · scene.js) ----
+    xgift: {
+      colors: {R: "#e3504b", G: "#4e9a5c", Y: "#ffd978", g: "#2f6b3b"},
+      rows: ["..RR.RR..", "..R.R.R..", "...RRR...", "GGGGYGGGG", "GgGGYGGgG", "YYYYYYYYY", "GGGGYGGGG", "GgGGYGGgG", "GGGGYGGGG"],
+    },
+    xgiftB: {
+      colors: {Y: "#ffd978", B: "#6c9bd1", R: "#e3504b", b: "#4f86c0"},
+      rows: ["..Y...Y..", "...YYY...", "BBBBRBBBB", "BbBBRBBbB", "RRRRRRRRR", "BBBBRBBBB", "BbBBRBBbB", "BBBBRBBBB"],
+    },
+    sock: {
+      colors: {W: "#ffffff", R: "#e3504b"},
+      rows: ["WWWWW..", "WWWWW..", "RRRR...", "RWRR...", "RRRR...", "RRRW...", "RRRRRR.", "RRRRRRR", ".RRWRRR", "..RRRR."],
+    },
+    sockB: {
+      colors: {W: "#ffffff", B: "#6c9bd1"},
+      rows: ["WWWWW..", "WWWWW..", "BBBB...", "BWBB...", "BBBB...", "BBBW...", "BBBBBB.", "BBBBBBB", ".BBWBBB", "..BBBB."],
+    },
+    cane: {
+      colors: {W: "#ffffff", R: "#e3504b"},
+      rows: [".WRW..", "R...R.", "W...W.", "....R.", "....W.", "....R.", "....W.", "....R.", "....W."],
+    },
+    cottage: {
+      colors: {W: "#ffffff", r: "#8f3a2e", S: "#c9dcec", R: "#c8463f", Y: "#ffd978", G: "#4e9a5c", O: "#f0b52e", N: "#8d6748"},
+      rows: ["...............WW...", "..............rrr...", ".....WWWWWWWWWWrrrW.", "....WWWWWWWWWWWWWWWW", "...WWWWWWWWWWWWWWWWW", "..SSSSSSSSSSSSSSSSSS", "...RRRRRRRRRRRRRRRR.", "...RYYYRRRGGGRRYYYR.", "...RYOYRRGRRGRYOYR..", "...RYYYRRRGGGRRYYYR.", "...RRRRRRRNNNRRRRRR.", "...RRRRRRRNYNRRRRRR.", "...RRRRRRRNNNRRRRRR.", "WWWWWWWWWWWWWWWWWWWW"],
+    },
+    xlamp: {
+      colors: {Y: "#ffd978", O: "#f0b52e", W: "#ffffff", E: "#2e241c"},
+      rows: [".YYY.", "YOWOY", "YOOOY", ".EEE.", "..E..", "..E..", "..E..", "..E..", "..E..", "..E..", "..E..", "..E..", ".EEE."],
+    },
+    xbell: {
+      colors: {R: "#e3504b", O: "#f0b52e", Y: "#ffd978", N: "#8d6748"},
+      rows: ["....R....", "...OOO...", "..OYOOO..", "..OYOOO..", ".OOOOOOO.", ".OOOOOOO.", "OOOOOOOOO", "....N...."],
+    },
+    xorn: {
+      colors: {Y: "#ffd978", O: "#f0b52e", R: "#e3504b", W: "#ffffff"},
+      rows: ["...Y...", "..OOO..", ".RRRRR.", "RWRRRRR", "RRYYYRR", "RRRRRRR", ".RRRRR.", "..RRR.."],
+    },
     pumpkin: {
       colors: { O: "#f5a56b", D: "#e0823f", G: "#66b46e", E: "#5b4638" },
       rows: ["....G...", "..OODOO.", ".OEODOEO", "OOOODOOO", "OOEEEEOO", ".OOOOOO.", "..OOOO.."],
