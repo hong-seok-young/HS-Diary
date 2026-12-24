@@ -118,13 +118,28 @@
     if (nx) { const line = nextLine(), box = $("banS"); if (nx.textContent !== line || box.hidden !== !line) { nx.textContent = line; box.hidden = !line; if (window.Deco && Deco.layout) Deco.layout(); } }
   }
 
+  // 그날이 무슨 날인지 (날마다 꾸밈의 달력 계산: js/days/daycal.js)
+  // 절기·명절·기념일 이름을 작은 도트 그림과 함께. 아무 날도 아니면 "춘분 무렵" 처럼 흐리게.
+  function whatDay(d) {
+    if (!window.DayCal) return "";
+    const evs = DayCal.events(d).filter((e) => e.id !== "advent" && e.id !== "substitute" && e.id !== "yearend2");
+    if (evs.length) {
+      const top = evs[0], ic = window.DayLooks && window.DayArt ? DayLooks.iconOf(top) : null;
+      const names = evs.slice(0, 2).map((e) => e.name + (e.han ? ` ${e.han}` : "")).join(" · ");
+      const sc = ic && DayArt.size(ic)[0] <= 11 ? 2 : 1;
+      return `<span class="day-what">${ic ? DayArt.svg(ic, sc, null, "px day-what-ic") : ""}<span>${esc(names)}</span></span>`;
+    }
+    const t = DayCal.termAt(d).term;
+    return `<span class="day-what dim">${esc(t.name)} 무렵</span>`;
+  }
+
   // ---------- 그날 일정 ----------
   function renderDay() {
     const d = parse(sel);
     if (!d || !$("dayTitle")) return;
     const me = Store.me();
     const left = days(parse(keyOf(new Date())), d);
-    $("dayTitle").innerHTML = `${d.getMonth() + 1}월 ${d.getDate()}일 <em>${DOW[d.getDay()]}요일</em><i>${left === 0 ? "오늘" : left > 0 ? `D-${left}` : `${-left}일 전`}</i>`;
+    $("dayTitle").innerHTML = `${d.getMonth() + 1}월 ${d.getDate()}일 <em>${DOW[d.getDay()]}요일</em>${whatDay(d)}<i>${left === 0 ? "오늘" : left > 0 ? `D-${left}` : `${-left}일 전`}</i>`;
     const sp = special(d), ev = eventsOn(sel);
     const hol = window.Holidays ? Holidays.of(d) : "";
     const list = sp.map((n) => `<div class="day-it sp"><i class="bar"></i><div class="day-main"><b>${esc(n)}</b><small>기념일</small></div></div>`).join("") +
