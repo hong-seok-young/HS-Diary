@@ -291,6 +291,8 @@
     if (g0) h += `<li><span class="tg ic">${modeIc(g0.mode || "")}</span><div><b>가는 길</b><span class="sn">${esc([g0.mode, g0.time].filter(Boolean).join(" · "))}</span></div></li>`;
     if (sum) h += `<li><span class="tg ic">💴</span><div><b>둘이서 대략</b><span class="sn">약 ${won(Math.round(sum / 10000))}만 원 · ${esc(D.costNote || "1박 2일쯤")} (어림)</span></div></li>`;
     h += `</ul><div class="strow ic-go"><button data-go="plan">📅 추천 코스 보기</button><button data-go="food">🍽️ 맛집 보기</button><button data-go="sight">📍 볼거리 보기</button></div></div>`;
+    const TH = window.TripTheme;
+    if (TH && TH.intro) h = TH.intro({ D, plan: plan(), who: WHO }) + h;
     return h;
   }
   // 넘길 때 몇 번째인지 표시
@@ -594,11 +596,26 @@
     document.querySelectorAll("[data-pkimg]").forEach((el) => { if (m[el.dataset.pkimg]) { el.scrollLeft = m[el.dataset.pkimg]; pkSync(el); } });
   }
 
+  // ---------- 꾸밈 테마 ----------
+  // 자료에 theme: "xmas" 처럼 적힌 여행은 css/trip-<테마>.css 와 js/trip-<테마>.js 를 더 불러요.
+  // 테마 파일이 window.TripTheme.intro(...) 를 주면 한눈에 맨 위에 그 카드를 넣어요.
+  function applyTheme(th) {
+    th = String(th || "").replace(/[^a-z]/g, "");
+    if (!th || document.getElementById("th-css")) return;
+    document.documentElement.classList.add("th-" + th);
+    const l = document.createElement("link"); l.id = "th-css"; l.rel = "stylesheet"; l.href = `css/trip-${th}.css`;
+    document.head.appendChild(l);
+    const s = document.createElement("script"); s.src = `js/trip-${th}.js`;
+    s.onload = () => { if (ui.view === "day" && ui.sub.day === "intro") render(); };
+    document.head.appendChild(s);
+  }
+
   // ---------- 자료 불러오기 ----------
   let loadFail = false;
   window.TRIPS = window.TRIPS || {};
   function start() {
     D0 = window.TRIPS[ID] || null;
+    if (D0 && D0.theme) applyTheme(D0.theme);
     const vs = (D0 && D0.variants) || [], saved = LS.get(VKEY);
     vsel = vs.length ? (saved === "" || vs.some((x) => x.id === saved) ? saved : vs[0].id) : "";
     applyVariant(); loadFail = !D; if (D && !P.name) P.name = D.name || ID; if (D && D.route) ui.sub.way = "route"; render(true); }

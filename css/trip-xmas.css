@@ -1,0 +1,236 @@
+/* ============================================================
+   크리스마스 여행 꾸밈 (html.th-xmas): 자료에 theme: "xmas" 가 있는 여행만
+   색: 전나무 초록 · 크랜베리 빨강 · 촛불 금색 · 크림 종이
+   글꼴: 제목 고운바탕, "Merry Christmas" 는 Great Vibes
+   그리는 것: js/trip-xmas.js (눈, 전구 줄, 반짝이, 한눈에 카드)
+   ============================================================ */
+
+html.th-xmas{
+  --night:#10301f; --night2:#1a4430;
+  --pine:#174d33; --pine2:#0c2619;
+  --snow:#f7f1e6; --card:#fffcf6; --ink:#2b1e18; --mut:#7d6b5d; --line:#ecdfcb;
+  --ice:#b3242d; --ice-soft:#fbe7e2;
+  --lamp:#d99a2b; --lamp-soft:#fbefd3;
+  --ok:#2c7a4b; --self:#2c7a4b; --warn:#b5541a; --warn-soft:#fbeee6;
+  --gold:#e2b04a; --gold2:#f6dc94; --berry:#c8323a;
+  --d:"Gowun Batang","Do Hyeon","IBM Plex Sans KR",serif;
+  --script:"Great Vibes","Gowun Batang",cursive;
+  color-scheme:light;
+}
+html.th-xmas[data-theme="dark"]{
+  --snow:#0b1711; --card:#13231a; --ink:#f4ebdc; --mut:#b3a48e; --line:#243a2d;
+  --ice:#ff7a73; --ice-soft:#3a1c1c; --lamp:#f2c063; --lamp-soft:#3a2e14; --ok:#63c98d; --self:#63c98d;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){html.th-xmas[data-theme="auto"]{
+  --snow:#0b1711; --card:#13231a; --ink:#f4ebdc; --mut:#b3a48e; --line:#243a2d;
+  --ice:#ff7a73; --ice-soft:#3a1c1c; --lamp:#f2c063; --lamp-soft:#3a2e14; --ok:#63c98d; --self:#63c98d;
+  color-scheme:dark;
+}}
+
+/* 종이 바탕: 아주 옅은 금빛 점 무늬 */
+html.th-xmas body{
+  background:
+    radial-gradient(circle at 20% 30%,rgba(217,154,43,.07) 0 1px,transparent 1.6px) 0 0/22px 22px,
+    radial-gradient(circle at 70% 80%,rgba(179,36,45,.05) 0 1px,transparent 1.6px) 0 0/31px 31px,
+    var(--snow);
+}
+
+/* ---------- 머리 ---------- */
+html.th-xmas .hd{
+  overflow:visible;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 30%,rgba(255,236,190,.9),transparent),
+    radial-gradient(1px 1px at 38% 70%,rgba(255,236,190,.7),transparent),
+    radial-gradient(1.4px 1.4px at 61% 22%,rgba(255,255,255,.8),transparent),
+    radial-gradient(1px 1px at 84% 60%,rgba(255,236,190,.7),transparent),
+    radial-gradient(120% 140% at 50% -20%,#215c3e 0%,var(--night) 55%,var(--pine2) 100%);
+  box-shadow:0 1px 0 rgba(226,176,74,.35);
+}
+html.th-xmas .hd-in{padding-left:64px}
+html.th-xmas .brand b{font-family:var(--d);font-weight:700;font-size:19px;letter-spacing:-.01em;color:#fff7e6;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+html.th-xmas .brand b::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-1px;
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 16.4l-6 3.4 1.4-6.7-5-4.6 6.7-.8z' fill='%23f2c45a'/%3E%3C/svg%3E");
+  filter:drop-shadow(0 0 4px rgba(242,196,90,.7));animation:xmTwk 3.6s ease-in-out infinite}
+html.th-xmas .brand{cursor:pointer}
+html.th-xmas .brand small{color:#e9dcc2;opacity:.85}
+html.th-xmas .dday{font-family:var(--d);font-weight:700;color:var(--gold2)}
+html.th-xmas .seg button{border-color:rgba(246,220,148,.22);background:rgba(255,247,230,.06);color:#fff7e6}
+html.th-xmas .seg button[aria-selected="true"]{background:#fff7e6;color:var(--ice);border-color:#fff7e6;box-shadow:0 2px 10px rgba(0,0,0,.18),inset 0 -2px 0 var(--gold)}
+html.th-xmas .vsw button{border-color:rgba(246,220,148,.3)}
+html.th-xmas .vsw button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#2b1e18}
+
+/* 전구 줄: 머리 아래에 축 늘어져요 */
+html.th-xmas .xm-garland{position:absolute;left:0;right:0;top:100%;height:34px;margin-top:-3px;pointer-events:none;z-index:2;overflow:hidden}
+html.th-xmas .xm-garland svg{display:block}
+html.th-xmas .xm-garland .cap{fill:#3b3a33}
+html.th-xmas .xm-garland .b{animation:xmBulb 2.6s ease-in-out infinite}
+html.th-xmas .xm-garland .gl{filter:drop-shadow(0 0 2.5px var(--c));stroke:rgba(0,0,0,.18);stroke-width:.5}
+@keyframes xmBulb{0%,100%{opacity:1}45%{opacity:.38}55%{opacity:.45}}
+
+/* 화면 전체 눈 */
+#xm-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+
+/* ---------- 아래 탭: 눈 쌓인 가장자리 ---------- */
+html.th-xmas .bn{background:var(--card);border-top:0;box-shadow:0 -6px 18px rgba(43,30,24,.06)}
+html.th-xmas .bn::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;pointer-events:none;
+  background:
+    radial-gradient(circle at 10px 12px,var(--card) 9px,transparent 9.5px) 0 0/26px 10px repeat-x,
+    radial-gradient(circle at 6px 14px,var(--card) 10px,transparent 10.5px) 13px 0/34px 10px repeat-x;
+  filter:drop-shadow(0 -2px 2px rgba(43,30,24,.05))}
+html.th-xmas .bn button[aria-selected="true"]{color:var(--ice)}
+html.th-xmas .bn button[aria-selected="true"]::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px var(--gold);margin-top:1px}
+html.th-xmas .bn button{position:relative}
+
+/* ---------- 한눈에 카드 ---------- */
+html.th-xmas .xm-card{position:relative;margin:16px 14px 12px;border-radius:20px;overflow:hidden;color:#fff7e6;
+  display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;gap:6px;padding:16px 12px 14px 18px;
+  background:
+    radial-gradient(1.2px 1.2px at 8% 20%,rgba(255,236,190,.95),transparent),
+    radial-gradient(1px 1px at 28% 78%,rgba(255,236,190,.7),transparent),
+    radial-gradient(1.3px 1.3px at 52% 14%,#fff,transparent),
+    radial-gradient(1px 1px at 66% 64%,rgba(255,236,190,.7),transparent),
+    radial-gradient(140% 120% at 0% 0%,#2a6b48 0%,var(--pine) 45%,var(--pine2) 100%);
+  box-shadow:0 10px 26px rgba(16,48,31,.28),inset 0 0 0 1px rgba(246,220,148,.28)}
+html.th-xmas .xm-card::before{content:"";position:absolute;inset:6px;border-radius:15px;border:1px dashed rgba(246,220,148,.35);pointer-events:none}
+html.th-xmas .xm-card::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:16px;pointer-events:none;
+  background:radial-gradient(circle at 12px 18px,rgba(255,255,255,.95) 12px,transparent 12.5px) 0 0/30px 16px repeat-x,radial-gradient(circle at 8px 20px,#fff 13px,transparent 13.5px) 15px 0/38px 16px repeat-x;opacity:.92}
+html.th-xmas .xm-tx{position:relative;z-index:1;min-width:0;padding-bottom:6px}
+html.th-xmas .xm-script{font-family:var(--script);font-size:34px;line-height:1;color:var(--gold2);text-shadow:0 0 14px rgba(242,196,90,.45),0 1px 0 rgba(0,0,0,.25);letter-spacing:.01em}
+html.th-xmas .xm-k{font-family:var(--d);font-weight:700;font-size:15.5px;margin-top:6px;letter-spacing:-.01em}
+html.th-xmas .xm-k i{font-style:normal;color:#ff8a8a}
+html.th-xmas .xm-cd{display:flex;align-items:baseline;gap:8px;margin-top:8px}
+html.th-xmas .xm-cd b{font-family:var(--d);font-weight:700;font-size:22px;line-height:1;color:#2b1e18;background:linear-gradient(180deg,var(--gold2),var(--gold));border-radius:9px;padding:5px 10px 4px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+html.th-xmas .xm-cd span{font-size:12.5px;color:#eadfc6}
+html.th-xmas .xm-tree{position:relative;z-index:1;width:84px;height:100px;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3));transform-origin:50% 100%}
+html.th-xmas .xm-tree:active{transform:scale(.94)}
+html.th-xmas .xm-star{transform-origin:40px 12px;animation:xmStar 3s ease-in-out infinite;filter:drop-shadow(0 0 4px #ffd34d)}
+html.th-xmas .xm-orn{animation:xmTwk 2.4s ease-in-out infinite}
+html.th-xmas .xm-tin{animation:xmDash 6s linear infinite}
+@keyframes xmStar{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.12) rotate(8deg)}}
+@keyframes xmTwk{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes xmDash{to{stroke-dashoffset:-30}}
+html.th-xmas .sub:not(.still) .xm-card{animation:xmRise .6s cubic-bezier(.2,.8,.25,1) both}
+@keyframes xmRise{from{opacity:0;transform:translateY(10px) scale(.98)}}
+
+/* ---------- 큰 사진 넘기기 · 일정 머리 사진 ---------- */
+html.th-xmas .ic-s::after{background:linear-gradient(180deg,rgba(12,38,25,0) 30%,rgba(12,38,25,.55) 62%,rgba(12,38,25,.92) 100%)}
+html.th-xmas .hero::after{background:linear-gradient(180deg,rgba(12,38,25,.08) 15%,rgba(12,38,25,.86) 100%)}
+html.th-xmas .ic-t h2,html.th-xmas .hero-t h1{font-family:var(--d);font-weight:700;letter-spacing:-.02em}
+html.th-xmas .ic-t .mood,html.th-xmas .hero-t .mood{background:linear-gradient(180deg,rgba(246,220,148,.95),rgba(226,176,74,.95));color:#2b1e18;backdrop-filter:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+html.th-xmas .hero-t .dw{color:var(--gold2)}
+html.th-xmas .ic-dots i.on{background:var(--gold2)}
+html.th-xmas .ic-n{background:rgba(12,38,25,.6)}
+html.th-xmas .ic-tl{font-family:var(--d);font-weight:700;letter-spacing:-.02em}
+html.th-xmas .ic-go button{color:var(--ice);border-color:#f1d3cc;background:var(--card)}
+
+/* 날짜 칸 */
+html.th-xmas .days button::before{background:linear-gradient(180deg,rgba(12,38,25,.12),rgba(12,38,25,.88))}
+html.th-xmas .days button b{font-family:var(--d);font-weight:700}
+html.th-xmas .days button[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px rgba(226,176,74,.25),0 4px 12px rgba(16,48,31,.25)}
+html.th-xmas .schips button[aria-pressed="true"],html.th-xmas .gchips button[aria-pressed="true"],html.th-xmas .achips button[aria-pressed="true"]{background:var(--pine)}
+
+/* ---------- 타임라인: 점이 트리 장식 구슬이 돼요 ---------- */
+html.th-xmas .tl time{font-family:var(--d);font-weight:700;color:var(--ice);letter-spacing:-.01em}
+html.th-xmas .tl li{--oc:var(--berry)}
+html.th-xmas .tl li:nth-child(4n+2){--oc:#d99a2b}
+html.th-xmas .tl li:nth-child(4n+3){--oc:#2c7a4b}
+html.th-xmas .tl li:nth-child(4n+4){--oc:#3f7fb5}
+html.th-xmas .tl li::after{width:12px;height:12px;left:45px;top:8px;border:0;
+  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.95) 0 1.4px,rgba(255,255,255,0) 2.6px),radial-gradient(circle at 50% 55%,var(--oc) 0 60%,color-mix(in srgb,var(--oc) 70%,#000) 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.25)}
+html.th-xmas .tl li time::after{content:"";position:absolute;left:49px;top:5px;width:4px;height:3px;border-radius:1px;background:linear-gradient(180deg,#f6dc94,#b9862a);opacity:0;transition:opacity .4s ease-out;transition-delay:inherit}
+html.th-xmas .tl li.in time::after,html.th-xmas .tl li.now time::after{opacity:1}
+html.th-xmas .tl li.in::before{background:linear-gradient(180deg,var(--line) 0%,var(--line) 38%,var(--gold) 50%,var(--line) 62%,var(--line) 100%);background-size:100% 300%}
+html.th-xmas .tl li.next::after,html.th-xmas .tl li.now::after{--oc:var(--gold);box-shadow:0 0 0 4px var(--lamp-soft)}
+html.th-xmas .tl li.stamped::after,html.th-xmas .tl li.done::after{--oc:var(--ok)}
+html.th-xmas .tl li.next time,html.th-xmas .tl li.now time{color:var(--lamp)}
+html.th-xmas .tl .snm{color:var(--ice)}
+html.th-xmas .tl .tile{border-color:var(--line);background:var(--card);box-shadow:0 1px 0 rgba(43,30,24,.04)}
+html.th-xmas .nowline{color:var(--lamp);border-top-color:var(--lamp)}
+
+/* ---------- 카드 (맛집·볼거리·쇼핑) ---------- */
+html.th-xmas .k-meal{--k:#b3242d;--kb:#fff4ef}
+html.th-xmas .k-drink{--k:#1f6b47;--kb:#eef7f0}
+html.th-xmas .k-sweet{--k:#c4841c;--kb:#fff6e4}
+html.th-xmas .k-all{--k:#10301f;--kb:#f1ece0}
+html.th-xmas .fc.k-sight{--k:#1d5e4a;--kb:#eef6f1}
+html.th-xmas .fc.k-shop{--k:#7b2d4f;--kb:#fbeef3}
+html.th-xmas .fc{box-shadow:0 2px 8px rgba(43,30,24,.06)}
+html.th-xmas .fc .fci::before{display:block;transform:none;z-index:2}
+html.th-xmas .sub:not(.still) .fc .fci::before{animation:capin .55s ease-out both;animation-delay:.25s;transform:scaleY(0)}
+html.th-xmas .fcn{font-weight:700}
+html.th-xmas .fcg{color:var(--lamp)}
+html.th-xmas .stsec{color:#a86d00}
+html.th-xmas .fc.has-st{box-shadow:0 0 0 2px var(--gold) inset,0 2px 8px rgba(43,30,24,.06)}
+html.th-xmas .stfab{background:var(--pine);box-shadow:0 4px 14px rgba(16,48,31,.35),inset 0 0 0 1px rgba(246,220,148,.35)}
+
+/* ---------- 목록·카드 공통 ---------- */
+html.th-xmas .sec{font-family:var(--d);font-weight:700;font-size:15px;letter-spacing:-.01em}
+html.th-xmas .sec small{font-family:var(--f)}
+html.th-xmas .gas,html.th-xmas .steps,html.th-xmas .checks,html.th-xmas .food,html.th-xmas .tk,html.th-xmas .bars,html.th-xmas .pk,html.th-xmas .datebox,html.th-xmas .form,html.th-xmas .jpl,html.th-xmas .dt{box-shadow:0 2px 10px rgba(43,30,24,.05)}
+html.th-xmas .tg.ic{background:var(--lamp-soft)}
+html.th-xmas .info li b,html.th-xmas .steps li b{color:var(--pine)}
+html.th-xmas[data-theme="dark"] .info li b{color:var(--gold2)}
+html.th-xmas .ta a.map{color:var(--pine);border-color:#d7eadc;background:#eef7f0}
+html.th-xmas .lk,html.th-xmas .mp{color:var(--ice)}
+html.th-xmas .infolk{background:var(--pine);box-shadow:inset 0 0 0 1px rgba(246,220,148,.3)}
+html.th-xmas .warn{background:#fbeee6}
+html.th-xmas .strow button.on{border-color:var(--gold);color:#8a5a00;background:rgba(226,176,74,.14)}
+
+/* ---------- 체크: 진행 고리가 리스(화환)가 돼요 ---------- */
+html.th-xmas .ring-wrap{position:relative;overflow:hidden;color:#fff7e6;border:0;
+  background:radial-gradient(140% 140% at 0% 0%,#2a6b48 0%,var(--pine) 50%,var(--pine2) 100%);
+  box-shadow:0 8px 22px rgba(16,48,31,.25),inset 0 0 0 1px rgba(246,220,148,.25)}
+html.th-xmas .ring-wrap::after{content:"";position:absolute;right:-8px;top:-10px;width:90px;height:90px;opacity:.16;pointer-events:none;
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 16.4l-6 3.4 1.4-6.7-5-4.6 6.7-.8z' fill='%23f6dc94'/%3E%3C/svg%3E")}
+html.th-xmas .ring{width:58px;height:58px;overflow:visible}
+html.th-xmas .ring circle{stroke:rgba(255,255,255,.16);stroke-width:4.2}
+html.th-xmas .ring .fg{stroke:var(--gold2);stroke-width:4.2;filter:drop-shadow(0 0 2px rgba(246,220,148,.8))}
+html.th-xmas .ring-wrap b{font-family:var(--d);font-weight:700;color:#fff7e6}
+html.th-xmas .ring-wrap span{color:#e3d6bb}
+html.th-xmas .checks input{accent-color:var(--ice)}
+html.th-xmas .checks input:checked + span{color:var(--mut);text-decoration-color:var(--ice)}
+html.th-xmas .checks label:active{background:var(--lamp-soft)}
+html.th-xmas .addrow button{background:var(--ice)}
+html.th-xmas .addrow input:focus{outline:2px solid color-mix(in srgb,var(--gold) 55%,transparent);outline-offset:1px}
+
+/* 숙소 고르기 */
+html.th-xmas .pkbtn .pkgo{background:var(--pine);border-color:var(--pine);box-shadow:0 0 10px rgba(23,77,51,.3)}
+html.th-xmas .pkbtn .pkgo.on{background:var(--ice);border-color:var(--ice);box-shadow:0 0 10px rgba(179,36,45,.35)}
+html.th-xmas .pk.picked{border-color:var(--gold);box-shadow:0 0 0 2px rgba(226,176,74,.28)}
+html.th-xmas .pktag{background:var(--lamp-soft);color:#9a6400}
+html.th-xmas .pkdots button.on{background:var(--ice)}
+html.th-xmas .rchips button{--rc:var(--pine)}
+
+/* 비용 */
+html.th-xmas .sum > div{background:radial-gradient(140% 140% at 0% 0%,#2a6b48,var(--pine2));box-shadow:inset 0 0 0 1px rgba(246,220,148,.22)}
+html.th-xmas .sum b{color:var(--gold2)}
+html.th-xmas .bars i::after{background:linear-gradient(90deg,var(--ice),#e0605f)}
+
+/* ---------- 자세히 보기 창 · 알림 ---------- */
+html.th-xmas .sh-c{background:var(--card);box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+html.th-xmas .sh-c::before{content:"";position:sticky;top:0;display:block;height:3px;z-index:3;background:repeating-linear-gradient(135deg,var(--ice) 0 8px,#fff 8px 16px)}
+html.th-xmas .sh-b h4{font-family:var(--d);font-weight:700;letter-spacing:-.02em}
+html.th-xmas .sh-bg{background:rgba(8,24,16,.62)}
+html.th-xmas .toast{background:var(--pine2);color:#fff7e6;box-shadow:0 6px 18px rgba(0,0,0,.25),inset 0 0 0 1px rgba(246,220,148,.4)}
+
+/* ---------- 반짝이 ---------- */
+.xm-spk{position:fixed;z-index:70;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--c);pointer-events:none;box-shadow:0 0 6px var(--c);animation:xmSpk .8s cubic-bezier(.15,.7,.3,1) forwards}
+.xm-spk.st{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:0;box-shadow:none;background:var(--c);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes xmSpk{0%{transform:translate(0,0) scale(.4) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1) rotate(var(--r));opacity:0}}
+
+/* 움직임 줄이기 */
+@media (prefers-reduced-motion:reduce){
+  html.th-xmas .xm-garland .b,html.th-xmas .brand b::before,html.th-xmas .xm-star,html.th-xmas .xm-orn,html.th-xmas .xm-tin,html.th-xmas .xm-card{animation:none!important}
+  html.th-xmas .sub .fc .fci::before{animation:none;transform:none}
+}
+
+/* 일정 머리 사진: 전구 줄 아래로 글이 넉넉히 보이게 조금 높여요 */
+html.th-xmas .hero{min-height:186px}
+html.th-xmas .hero-t .mood{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+/* 전구 줄이 내용 위를 가리지 않게 위쪽을 띄워요 */
+html.th-xmas .sub:not(.plan):not([data-sub="intro"]){padding-top:30px}
+html.th-xmas .xm-card{margin-top:30px}

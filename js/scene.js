@@ -469,6 +469,8 @@
       if (sp.key === "halloween") back += prop("pumpkin", 3, `${L(62)};bottom:10px`);
       if (["valentine", "white", "pepero"].includes(sp.key)) back += prop("gift", 3, `${L(60)};bottom:10px`);
     });
+    // 12월 크리스마스 꾸밈 (js/xmas.js): 24·25일이 아니어도 트리는 세워 둬요
+    if (window.XMAS && window.XMAS.on && !S.specials.some((sp) => sp.key === "xmas")) back += prop("xtree", 3, `${L(-120)};bottom:16px`);
     ["him", "her"].forEach((who) => {
       const el = $(who === "him" ? "topHim" : "topHer");
       el.innerHTML = hat[who] ? PIXEL.sprite(hat[who], 3) : "";
