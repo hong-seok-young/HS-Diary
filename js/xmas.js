@@ -18,8 +18,10 @@
     if (q === "auto") localStorage.removeItem(KEY);
     mode = localStorage.getItem(KEY) || "auto";
   } catch (e) { /* 저장 못 하는 곳 */ }
-  const now = new Date();
-  const season = now.getMonth() === 11; // 12월
+  // 날짜: 주소의 ?day=YYYY-MM-DD 로 미리 볼 수 있어요 (날마다 꾸밈과 같은 규칙)
+  let now = new Date();
+  try { const q = new URLSearchParams(location.search).get("day"); if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) { const p = q.split("-").map(Number); now = new Date(p[0], p[1] - 1, p[2], 12); } } catch (e) { /* 오늘 */ }
+  const season = now.getMonth() === 11 && now.getDate() <= 25; // 12월 1~25일 (26일부터는 날마다 꾸밈의 연말)
   const on = mode === "on" || (mode === "auto" && season);
   window.XMAS = { on };
   if (!on) return;

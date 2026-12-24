@@ -1106,6 +1106,8 @@
       const rows = ICONS[name] || ICONS.etc;
       return toSvg(rows, null, scale || 2, "px px-icon");
     },
+    // 다른 파일(날마다 꾸밈 등)이 그림을 더할 때: PIXEL.add("이름", { colors, rows })
+    add(name, def) { if (name && def && def.rows) SPRITES[name] = def; },
     sprite(name, scale) {
       const s = SPRITES[name];
       return s ? toSvg(s.rows, s.colors, scale || 4, "px px-sprite") : "";

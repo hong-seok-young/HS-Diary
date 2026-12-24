@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>날마다 꾸밈 미리보기</title>
+<link rel="preload" href="fonts/neodgm.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* 날마다 꾸밈 미리보기: 그림 모음, 한 해 달력(날마다 꾸밈), 그날로 앱 열어 보기 */
+  @font-face { font-family: "NeoDunggeunmo"; src: url("fonts/neodgm.woff2") format("woff2"); }
+  body { margin: 0; font-family: "NeoDunggeunmo", monospace; background: #f6efe1; color: #3a2a20; -webkit-font-smoothing: none; }
+  header { position: sticky; top: 0; z-index: 2; background: #3a2a20; color: #fff4e0; padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  header b { font-size: 18px; font-weight: normal; }
+  header button, header select { font: inherit; background: #fff4e0; color: #3a2a20; border: 0; padding: 4px 10px; cursor: pointer; }
+  header button.on { background: #ffcf4a; }
+  main { padding: 14px; max-width: 1200px; margin: 0 auto; }
+  h2 { font-weight: normal; font-size: 18px; margin: 22px 0 10px; }
+  .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+  .sp { background: #fffaf0; box-shadow: 0 0 0 2px #3a2a20; padding: 8px 4px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 84px; justify-content: flex-end; }
+  .sp svg { image-rendering: pixelated; }
+  .sp small { font-size: 10px; color: #8c7462; }
+  .year { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .mon { background: #fffaf0; box-shadow: 0 0 0 2px #3a2a20; padding: 8px; }
+  .mon h3 { margin: 0 0 6px; font-weight: normal; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .d { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2px 0; font-size: 11px; cursor: pointer; overflow: hidden; color: #2b1d16; }
+  .d i { font-style: normal; font-size: 8.5px; line-height: 9px; max-width: 100%; white-space: nowrap; overflow: hidden; }
+  .d.today { outline: 2px solid #d9403a; outline-offset: -2px; }
+  .d img, .d svg { width: 18px; height: 18px; image-rendering: pixelated; }
+  .card { position: fixed; right: 14px; bottom: 14px; width: 300px; background: #fffaf0; box-shadow: 0 0 0 2px #3a2a20, 6px 6px 0 rgba(0,0,0,.2); padding: 12px; z-index: 3; display: none; }
+  .card.on { display: block; }
+  .card .sw { display: flex; gap: 4px; margin: 8px 0; }
+  .card .sw span { flex: 1; height: 22px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+  .card .pat { height: 90px; margin: 8px 0; box-shadow: inset 0 0 0 2px #3a2a20; }
+  .card a { color: #2f5f9e; }
+  .card .x { float: right; cursor: pointer; }
+  .note { font-size: 13px; color: #8c7462; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <b>날마다 꾸밈 미리보기</b>
+  <select id="year"></select>
+  <button data-tab="year" class="on">한 해 달력</button>
+  <button data-tab="art">그림 모음</button>
+</header>
+<main>
+  <p class="note">칸을 누르면 그날의 꾸밈(색, 무늬, 장식, 날리는 것, 소품)을 보고, 그날로 앱을 열어 볼 수 있어요. 앱은 주소 끝에 <code>?day=2027-02-07</code> 을 붙이면 그날처럼 보여요.</p>
+  <section id="tab-year"><div class="year" id="yearGrid"></div></section>
+  <section id="tab-art" hidden><div class="sheet" id="sheet"></div></section>
+</main>
+<div class="card" id="card"></div>
+<script src="js/holidays.js"></script>
+<script src="js/days/daycal.js"></script>
+<script src="js/days/art.js"></script>
+<script src="js/days/looks.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const A = window.DayArt, C = window.DayCal, LK = window.DayLooks;
+  // 그림 모음
+  $("sheet").innerHTML = A.ids.map((id) => `<div class="sp">${A.svg(id, 4)}<small>${id}</small></div>`).join("");
+  // 한 해 달력
+  const now = new Date(), y0 = now.getFullYear();
+  $("year").innerHTML = [y0 - 1, y0, y0 + 1, y0 + 2].map((y) => `<option ${y === y0 ? "selected" : ""}>${y}</option>`).join("");
+  function drawYear(y) {
+    let h = "";
+    for (let m = 0; m < 12; m++) {
+      const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+      let cells = "";
+      for (let i = 0; i < first.getDay(); i++) cells += "<div></div>";
+      for (let d = 1; d <= days; d++) {
+        const dt = new Date(y, m, d), L = LK ? LK.of(dt) : null;
+        const bg = L ? L.palette.bg : "#fff", ic = L && L.icon ? A.svg(L.icon, 2) : "";
+        const k = C.key(dt);
+        cells += `<div class="d${k === C.key(now) ? " today" : ""}" data-k="${k}" style="background:${bg}" title="${L ? L.title : ""}"><b>${d}</b>${ic}<i>${L && L.event ? L.title : ""}</i></div>`;
+      }
+      h += `<div class="mon"><h3>${m + 1}월</h3><div class="grid">${cells}</div></div>`;
+    }
+    $("yearGrid").innerHTML = h;
+  }
+  drawYear(y0);
+  $("year").onchange = (e) => drawYear(Number(e.target.value));
+  document.querySelectorAll("header [data-tab]").forEach((b) => b.onclick = () => {
+    document.querySelectorAll("header [data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+    $("tab-year").hidden = b.dataset.tab !== "year"; $("tab-art").hidden = b.dataset.tab !== "art";
+  });
+  $("yearGrid").onclick = (e) => {
+    const c = e.target.closest(".d[data-k]"); if (!c || !LK) return;
+    const p = c.dataset.k.split("-").map(Number), L = LK.of(new Date(p[0], p[1] - 1, p[2]));
+    const P = L.palette;
+    $("card").innerHTML = `<span class="x" onclick="this.parentNode.classList.remove('on')">✕</span><b>${c.dataset.k}</b><br>${L.title}${L.han ? " " + L.han : ""}<div class="note">${L.line || ""}</div>` +
+      `<div class="sw">${["bg", "nav", "b1", "accent", "ink2"].map((k) => `<span style="background:${P[k]}" title="${k}"></span>`).join("")}</div>` +
+      `<div class="note">오늘의 색: ${L.color.name} ${L.color.hex}</div>` +
+      `<div class="pat" style="background:${P.bg} ${L.pattern} repeat;background-size:${L.patternSize}px ${L.patternSize}px"></div>` +
+      `<div class="note">장식 줄: ${L.garland.kind} · 날리는 것: ${L.particles.kind || "없음"} · 상자 위: ${L.topper || "없음"}<br>소품: ${(L.props || []).map((x) => x.id).join(", ") || "없음"}${L.sky ? "<br>하늘: " + L.sky.id : ""}${L.hat ? "<br>모자: " + L.hat.him + "/" + L.hat.her : ""}</div>` +
+      `<p><a href="./?day=${c.dataset.k}" target="_blank">이날로 앱 열어 보기 ↗</a></p>`;
+    $("card").classList.add("on");
+  };
+})();
+</script>
+</body>
+</html>

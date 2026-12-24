@@ -472,6 +472,8 @@
     // 12월 크리스마스 꾸밈: 밤 마을·큰 트리·산타 썰매는 js/xmas-scene.js 가 그려요.
     // 여기서는 산타 모자만 씌워요 (자거나 잘 준비할 때는 잠옷 모자 그대로)
     if (window.XMAS && window.XMAS.on && a !== "sleep" && a !== "bedtime") hat = { him: "santaHat", her: "santaHat" };
+    // 날마다 꾸밈 (js/days/theme.js): 설·추석 복건·조바위, 어린이날 고깔, 핼러윈 마녀 모자
+    if (window.DayTheme && DayTheme.hat) { const dh = DayTheme.hat(a); if (dh) hat = dh; }
     ["him", "her"].forEach((who) => {
       const el = $(who === "him" ? "topHim" : "topHer");
       el.innerHTML = hat[who] ? PIXEL.sprite(hat[who], 3) : "";
